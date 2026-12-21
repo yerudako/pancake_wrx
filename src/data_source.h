@@ -36,15 +36,16 @@ class SimSource : public DataSource {
     if (now - last_ < 50) return false;
     last_ = now;
     float t = now / 1000.0f;
-    // Throttle cycle: cruise, pull to ~18 psi, lift.
+    // Throttle cycle: cruise, pull to ~18 psi, lift; every 3rd pull overboosts and runs lean.
     float phase = fmodf(t, 12.0f);
-    float target = phase < 6 ? -8.0f : (phase < 9 ? (phase - 6) * 6.5f : -12.0f);
+    bool bad = (int)(t / 12) % 3 == 2;
+    float target = phase < 6 ? -8.0f : (phase < 9 ? (phase - 6) * (bad ? 7.5f : 6.0f) : -12.0f);
     m.boostPsi += (target - m.boostPsi) * 0.08f;
     m.fbkc = (m.boostPsi > 15 && (now / 700) % 5 == 0) ? -1.4f : 0.0f;
     m.flkc = -0.35f;
     m.iam = 1.0f;
-    m.coolantC = min(92.0f, 20.0f + t * 2.0f) + sinf(t / 7) * 1.5f;
-    m.afr = m.boostPsi > 2 ? 11.2f + random(-2, 3) * 0.05f : 14.7f + sinf(t * 3) * 0.3f;
+    m.coolantC = min(92.0f, 20.0f + t * 1.0f) + sinf(t / 7) * 1.5f;
+    m.afr = m.boostPsi > 2 ? (bad ? 12.8f : 11.2f) + random(-2, 3) * 0.05f : 14.7f + sinf(t * 3) * 0.3f;
     m.volts = 14.1f + sinf(t / 3) * 0.15f;
     // R1 revs through the gears roughly in step with the boost cycle.
     float rev = phase < 6 ? 0.25f : (phase < 9 ? (phase - 6) / 3 : 0.1f);

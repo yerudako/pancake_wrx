@@ -246,7 +246,7 @@ static void updateUi() {
   setColored(iamVal, "%.2f", m.iam, m.iam < 1.0f, m.iam < 0.75f);
 
   setColored(ovBoost, "%.1f", m.boostPsi, m.boostPsi > 18, m.boostPsi > 21);
-  setColored(ovCoolant, "%.0f", m.coolantC, m.coolantC > 100, m.coolantC > 108);
+  setColored(ovCoolant, "%.0f", m.coolantC, m.coolantC < 70 || m.coolantC > 100, m.coolantC > 108);
   setColored(ovAfr, "%.1f", m.afr, m.boostPsi > 5 && m.afr > 11.8f, m.boostPsi > 5 && m.afr > 12.5f);
   setColored(ovVolts, "%.1f", m.volts, m.volts < 13.0f || m.volts > 14.8f, m.volts < 12.0f);
 
@@ -255,7 +255,7 @@ static void updateUi() {
   lv_obj_set_style_arc_color(rpmArc, m.rpm > 12500 ? lv_color_hex(0xff3030) : m.rpm > 10000 ? lv_color_hex(0xffb000) : lv_color_hex(0x00a0ff), LV_PART_INDICATOR);
   setColored(rpmVal, "%.0f", m.rpm, m.rpm > 10000, m.rpm > 12500);
   if (m.gear > 0) lv_label_set_text_fmt(gearVal, "%d", m.gear); else lv_label_set_text(gearVal, m.gear ? "-" : "N");
-  setColored(mnCoolant, "%.0f", m.coolantC, m.coolantC > 100, m.coolantC > 108);
+  setColored(mnCoolant, "%.0f", m.coolantC, m.coolantC < 60 || m.coolantC > 100, m.coolantC > 108);
   setColored(mnIat, "%.0f", m.iatC, m.iatC > 50, m.iatC > 65);
   setColored(mnAfr, "%.1f", m.afr, m.afr > 15.5f, m.afr > 16.5f);
   setColored(mnVolts, "%.1f", m.volts, m.volts < 13.0f || m.volts > 14.8f, m.volts < 12.0f);

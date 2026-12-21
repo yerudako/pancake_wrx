@@ -52,7 +52,17 @@ Everything above is ordered. The 10 kΩ and 20 kΩ resistors in the order aren't
 - **DEBUG:** the newest diary lines (section 9).
 - **MODE:** choose AUTO, SUBARU or MINI (section 5).
 
-Colours: **white** is fine, **amber** means watch it, **red** means problem.
+Colours: **white** is fine, **yellow** means watch it, **red** means problem.
+
+On the overview pages:
+- **Boost:** yellow above 18 psi, red above 21.
+- **Coolant:** yellow when cold (Subaru under 70 °C, Mini under 60 °C, so take it easy) or above 100 °C; red above 108 °C.
+- **AFR on boost (Subaru):** yellow above 11.8, red above 12.5 (too lean).
+- **AFR (Mini):** yellow above 15.5, red above 16.5.
+- **Intake air (Mini):** yellow above 50 °C, red above 65 °C.
+- **Volts:** yellow under 13.0 or over 14.8; red under 12.0.
+
+In demo mode every third boost pull goes red on purpose so you can see it.
 
 ## 4. Using it
 
