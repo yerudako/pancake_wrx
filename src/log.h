@@ -2,6 +2,7 @@
 #include <Arduino.h>
 #include <LittleFS.h>
 #include <stdarg.h>
+#include <atomic>
 
 // Always-on debug log: Serial + last lines in RAM (DEBUG page) + file on flash.
 namespace dlog {
@@ -10,7 +11,7 @@ static const size_t MAX_FILE = 512 * 1024;  // two files, ~1 MB total
 static const char *PATH = "/log.txt", *OLD = "/log1.txt";
 static String ring[LINES];
 static int head = 0;
-static volatile uint32_t version = 0;
+static std::atomic<uint32_t> version{0};
 static SemaphoreHandle_t mtx = nullptr;
 static bool fsOk = false;
 static int bootNo = 0;
@@ -64,6 +65,20 @@ static String tail() {
     const String &l = ring[(head + i) % LINES];
     if (l.length()) { s += l; s += '\n'; }
   }
+  xSemaphoreGive(mtx);
+  return s;
+}
+
+// Return only new ring entries; report gaps when the consumer falls behind.
+static String since(uint32_t &seen) {
+  String s;
+  xSemaphoreTake(mtx, portMAX_DELAY);
+  uint32_t now = version.load(), count = now - seen;
+  if (count > LINES) { s = "[live log gap]\n"; count = LINES; }
+  for (uint32_t i = count; i > 0; --i) {
+    s += ring[(head + LINES - i) % LINES]; s += '\n';
+  }
+  seen = now;
   xSemaphoreGive(mtx);
   return s;
 }
