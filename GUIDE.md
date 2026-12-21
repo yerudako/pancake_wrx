@@ -97,12 +97,14 @@ The gauge has an 8-pin header (3 spare pins plus a serial pair) that takes plug-
 - **Transceiver** (transmitter + receiver): a small translator chip. The gauge speaks 3.3 V on two separate wires (send and receive); the K-line is 12 V on one shared wire. The [L9637D](https://www.st.com/resource/en/datasheet/l9637.pdf) converts in both directions so neither side gets hurt.
 - **Pigtail:** a short cable with the right plug on one end and loose wires on the other. It plugs into the bike's socket, so we never cut the original wiring.
 
-### Where is the R1's diagnostic plug?
+### Where is the diagnostic plug in an engine swap?
 
-- On the bike it's a small plug with 3–4 wires and a rubber dust cap, usually **under the rider's seat near the battery and fuse box**, taped to the loom.
-- In the Mini the loom was moved, so **follow the wires coming out of the ECU**. Look for a capped plug that doesn't connect to anything. It may be behind the dash or in the engine bay, and some builders cut it off.
-- Not sure which one it is? A [Yamaha 3+3+4-pin diagnostic adapter cable](https://carprotools.eu/en/products/obdstar-yamaha-3-3-4-pins-obd-16-pins-obd2-verloopkabel-motorfiets) has every Yamaha plug shape, so one will fit. It can serve as the pigtail.
-- Pictures: the [2009 R1 service manual](https://www.manualslib.com/manual/1080239/Yamaha-2009-Yzf-R1-Y.html) (electrical chapter) and the [2009–11 R1 wiring harness guide](https://manualzz.com/doc/23274158/yamaha-09-11-r1-wiring-harness-guide).
+The plug belongs to the **wiring loom**, not the bike. When an R1 engine goes into a Mini, the builder picks one of two setups:
+
+- **Stock Yamaha ECU:** they usually bring the bike's loom along and trim it. The diagnostic plug may still be there: a small capped 3–4 wire plug that connects to nothing. If it was cut off, we can tap the K-line wire right at the ECU's connector, using the [wiring diagram](https://www.manualslib.com/manual/1080239/Yamaha-2009-Yzf-R1-Y.html).
+- **Aftermarket ECU** (e.g. ECUMaster, Emerald, MBE, Omex): there's no Yamaha plug at all. These ECUs usually output data on CAN or serial, which is easier for us.
+
+To find out, locate the ECU. In a Mini it's usually under the dash, in the passenger footwell or in the boot (trunk). A stock 2009 R1 ECU is a small metal box with a Yamaha part number on its label, often starting with **14B**. An aftermarket one has the maker's name printed on it.
 ### Shopping list
 
 | Item | Why | Approx. |
