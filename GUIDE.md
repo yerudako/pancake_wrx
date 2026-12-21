@@ -91,12 +91,24 @@ The 2009 R1 ECU talks on one wire called the [K-line](https://en.wikipedia.org/w
 
 The gauge has an 8-pin header (3 spare pins plus a serial pair) that takes plug-in [jumper wires](https://en.wikipedia.org/wiki/Jump_wire). **No soldering on the gauge.**
 
+### Three words you'll need
+
+- **K-line:** a single wire the ECU uses to chat with a diagnostic tool. It works like a walkie-talkie: one side talks at a time, and the wire flips between 12 V ("1") and 0 V ("0") to send bits. Standards: [ISO 9141 / KWP2000](https://en.wikipedia.org/wiki/Keyword_Protocol_2000).
+- **Transceiver** (transmitter + receiver): a small translator chip. The gauge speaks 3.3 V on two separate wires (send and receive); the K-line is 12 V on one shared wire. The [L9637D](https://www.st.com/resource/en/datasheet/l9637.pdf) converts in both directions so neither side gets hurt.
+- **Pigtail:** a short cable with the right plug on one end and loose wires on the other. It plugs into the bike's socket, so we never cut the original wiring.
+
+### Where is the R1's diagnostic plug?
+
+- On the bike it's a small plug with 3–4 wires and a rubber dust cap, usually **under the rider's seat near the battery and fuse box**, taped to the loom.
+- In the Mini the loom was moved, so **follow the wires coming out of the ECU**. Look for a capped plug that doesn't connect to anything. It may be behind the dash or in the engine bay, and some builders cut it off.
+- Not sure which one it is? A [Yamaha 3+3+4-pin diagnostic adapter cable](https://carprotools.eu/en/products/obdstar-yamaha-3-3-4-pins-obd-16-pins-obd2-verloopkabel-motorfiets) has every Yamaha plug shape, so one will fit. It can serve as the pigtail.
+- Pictures: the [2009 R1 service manual](https://www.manualslib.com/manual/1080239/Yamaha-2009-Yzf-R1-Y.html) (electrical chapter) and the [2009–11 R1 wiring harness guide](https://manualzz.com/doc/23274158/yamaha-09-11-r1-wiring-harness-guide).
 ### Shopping list
 
 | Item | Why | Approx. |
 |---|---|---|
 | L9637D K-line module, **pre-soldered pins** | Translates the ECU's 12 V wire to the gauge | $5–10 |
-| Mating plug for the R1 diagnostic connector | Plug in without cutting wires (photo first!) | $5–15 |
+| Pigtail for the R1 diagnostic plug (or the Yamaha 3+3+4-pin adapter) | Plug in without cutting wires | $5–15 |
 | "0–25 V voltage sensor" modules | Battery volts, safely scaled down | $5 / 5 pcs |
 | Mini breadboard + 10 kΩ / 20 kΩ resistors + jumper-wire kit | Scale 5 V signals down to 3.3 V | $10 |
 | 12 V → USB-C hardwire kit with inline fuse (2–3 A) | Powers the gauge with the ignition | $10–15 |
@@ -106,7 +118,7 @@ The gauge has an 8-pin header (3 spare pins plus a serial pair) that takes plug-
 
 The same items as a list:
 - L9637D K-line module (pre-soldered).
-- Mating plug for the R1 diagnostic connector.
+- Pigtail for the R1 diagnostic plug (or the Yamaha 3+3+4-pin adapter).
 - 0–25 V voltage sensor modules.
 - Mini breadboard, 10 kΩ and 20 kΩ resistors, jumper wires.
 - 12 V → USB-C hardwire kit with inline fuse.
