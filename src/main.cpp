@@ -3,6 +3,7 @@
 #include <lvgl.h>
 #include <Arduino_GFX_Library.h>
 #include <TouchDrvCSTXXX.hpp>
+#include <Preferences.h>
 #include "board.h"
 #include "data_source.h"
 #include "detect.h"
@@ -21,6 +22,12 @@ static MiniSource mini;
 static DataSource *source = &sim;
 static Metrics m;
 static float peakBoost = -99;
+
+// Mode chosen on the MODE page, kept across reboots.
+enum Mode : uint8_t { MODE_AUTO, MODE_SUBARU, MODE_MINI };
+static const char *const modeNames[] = {"AUTO", "SUBARU", "MINI"};
+static Preferences prefs;
+static uint8_t mode = MODE_AUTO;
 
 // ---------- LVGL glue ----------
 static void flushCb(lv_disp_drv_t *d, const lv_area_t *a, lv_color_t *px) {
@@ -50,8 +57,8 @@ static void touchCb(lv_indev_drv_t *, lv_indev_data_t *data) {
 
 // ---------- UI ----------
 static const lv_color_t C_BG = lv_color_black();
-static const int NPAGES = 6, DEBUG_PAGE = 5;
-static const uint8_t pageCars[NPAGES] = {CAR_SUBARU, CAR_SUBARU, CAR_SUBARU, CAR_MINI, CAR_MINI, CAR_ALL};
+static const int NPAGES = 7, DEBUG_PAGE = 5;
+static const uint8_t pageCars[NPAGES] = {CAR_SUBARU, CAR_SUBARU, CAR_SUBARU, CAR_MINI, CAR_MINI, CAR_ALL, CAR_ALL};
 static lv_obj_t *pages[NPAGES];
 static int page = 0;
 
@@ -111,6 +118,15 @@ static void onTap(lv_event_t *) { nextPage(page); }
 static void onLongPress(lv_event_t *) {
   if (page == DEBUG_PAGE) LOG("===== MARK (long-press) =====");
   else peakBoost = -99;
+}
+
+static void onModeBtn(lv_event_t *e) {
+  uint8_t chosen = (uint8_t)(uintptr_t)lv_event_get_user_data(e);
+  if (chosen == mode) return;
+  prefs.putUChar("mode", chosen);
+  LOG("mode set to %s, restarting", modeNames[chosen]);
+  delay(100);
+  ESP.restart();
 }
 
 static lv_obj_t *mkArc(lv_obj_t *parent, int lo, int hi) {
@@ -191,6 +207,22 @@ static void buildUi() {
   lv_obj_align(debugLbl, LV_ALIGN_TOP_MID, 0, 70);
   lv_label_set_text(debugLbl, "");
 
+  // Page 6: choose mode (saved, then restart)
+  pages[6] = mkPage();
+  mkLabel(pages[6], &lv_font_montserrat_20, lv_color_hex(0x9a9a9a), LV_ALIGN_TOP_MID, 0, 50, "MODE");
+  for (int i = 0; i < 3; i++) {
+    lv_obj_t *b = lv_btn_create(pages[6]);
+    lv_obj_set_size(b, 240, 80);
+    lv_obj_align(b, LV_ALIGN_CENTER, 0, (i - 1) * 100);
+    lv_obj_set_style_radius(b, 40, 0);
+    lv_obj_set_style_bg_color(b, i == mode ? lv_color_hex(0x00a0ff) : lv_color_hex(0x303030), 0);
+    lv_obj_add_event_cb(b, onModeBtn, LV_EVENT_CLICKED, (void *)(uintptr_t)i);
+    lv_obj_t *t = lv_label_create(b);
+    lv_obj_set_style_text_font(t, &lv_font_montserrat_28, 0);
+    lv_label_set_text(t, modeNames[i]);
+    lv_obj_center(t);
+  }
+
   srcLbl = mkLabel(scr, &lv_font_montserrat_14, lv_color_hex(0x00a0ff), LV_ALIGN_BOTTOM_MID, 0, -30, "");
   showPage(0);
 }
@@ -270,8 +302,14 @@ void setup() {
   indevDrv.read_cb = touchCb;
   lv_indev_drv_register(&indevDrv);
 
+  prefs.begin("pancake");
+  mode = prefs.getUChar("mode", MODE_AUTO);
+  if (mode > MODE_MINI) mode = MODE_AUTO;
+  if (mode == MODE_MINI) r1::forced = true;
+  LOG("boot mode %s", modeNames[mode]);
+
   buildUi();
-  setSource(MiniSource::detect() ? (DataSource *)&mini : &sim);
+  setSource(mode != MODE_SUBARU && MiniSource::detect() ? (DataSource *)&mini : &sim);
   if (source == &sim) startDetection();
   Serial.println("wrx-gauge ready");
 }
@@ -288,7 +326,7 @@ void loop() {
     serialCmd = "";
   }
   static uint32_t lastMiniCheck = 0;
-  if (source == &sim && millis() - lastMiniCheck > 2000) {
+  if (source == &sim && mode == MODE_AUTO && millis() - lastMiniCheck > 2000) {
     lastMiniCheck = millis();
     if (MiniSource::detect()) { m = Metrics(); setSource(&mini); }
   }

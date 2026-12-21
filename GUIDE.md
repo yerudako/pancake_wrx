@@ -1,199 +1,166 @@
 # 🥞 Pancake: how it works
 
-*Turning a tiny round screen into an extra dashboard for a Subaru WRX, explained like you're 13.*
+*A tiny round screen that shows hidden engine numbers. It works in two cars: a **2011 Subaru WRX** and a **classic Mini** with a 2009 Yamaha R1 engine. Explained like you're 13.*
 
 ## 1. The big idea
 
-Your car has a computer called the **ECU** (Engine Control Unit). It's always measuring things, like how hard the turbo is pushing and whether the engine is "knocking". The dashboard only shows a few of those. We'll **ask the ECU for the rest** and show the answers on a little round screen.
+Every modern engine has a computer called the **ECU** (Engine Control Unit). It measures everything: turbo boost, temperatures, engine speed, knock. The dashboard only shows a few of those numbers. Pancake **asks the ECU for the rest** and shows them on its round screen, about 10–20 times a second.
 
 ```mermaid
 flowchart LR
-  ECU["🧠 Car ECU"] -- "CAN bus (wires)" --> D["🔌 OBDLink CX dongle"]
-  D -- "Bluetooth LE" --> S["🥞 Pancake"]
+  subgraph Subaru
+    E1["🧠 WRX ECU"] -- "CAN wires" --> D["🔌 OBDLink CX"]
+  end
+  subgraph Mini
+    E2["🧠 R1 ECU"] -- "K-line wire" --> K["🟩 ISO 9141 Click"]
+  end
+  D -- "Bluetooth" --> P["🥞 Pancake"]
+  K -- "3 jumper wires" --> P
 ```
 
-It works like texting. The screen asks the dongle "what's the boost?", the dongle passes the question to the car over its internal wires, and the answer comes back the same way, about 10–20 times a second.
+- **Subaru:** a dongle in the car's diagnostic port passes questions and answers over Bluetooth. No wires to Pancake.
+- **Mini:** the R1 ECU talks on one 12 V wire. A small translator board turns that into 3.3 V signals that Pancake understands.
 
 ## 2. The parts
 
-- **🥞 Pancake (the screen): Waveshare ESP32-S3-Touch-AMOLED-1.75.** We call it **Pancake** because it's round and flat. A tiny computer (an **ESP32-S3** chip) with a 466×466 round touch screen. It runs *our* program, which is called **firmware**, and it talks Bluetooth Low Energy (BLE). [Waveshare wiki](https://www.waveshare.com/wiki/ESP32-S3-Touch-AMOLED-1.75)
-- **🔌 Dongle: OBDLink CX.** Plugs into the car's **OBD-II port**, under the steering wheel by your left knee. It turns the car's internal network into something you can reach over Bluetooth. [OBDLink CX](https://www.obdlink.com/products/obdlink-cx/)
-- **🧠 Car: 2008–2014 WRX (2.5 L turbo).** Its computers talk to each other on a network called **CAN bus**. [What is CAN?](https://en.wikipedia.org/wiki/CAN_bus)
+- **🥞 Pancake: [Waveshare ESP32-S3-Touch-AMOLED-1.75](https://www.waveshare.com/wiki/ESP32-S3-Touch-AMOLED-1.75).** A tiny computer (ESP32-S3 chip) with a 466×466 round touch screen and Bluetooth. It runs *our* program, called **firmware**.
+- **🔌 [OBDLink CX](https://www.obdlink.com/products/obdlink-cx/)** (Subaru). Plugs into the car's **OBD-II port** and speaks Bluetooth.
+- **🟩 [MikroE ISO 9141 Click](https://www.digikey.ca/en/products/detail/mikroelektronika/MIKROE-4331/13404499)** (Mini). A thumb-sized board with an [L9637](https://www.st.com/resource/en/datasheet/l9637.pdf) chip that translates between the ECU's 12 V **K-line** and Pancake's 3.3 V pins.
+- **🧵 [Female-to-female jumper wires](https://www.digikey.ca/en/products/detail/adafruit-industries-llc/3141/7244962)** (Mini). They slide onto pins, so no soldering.
 
-## 3. What we'll show, and why it matters
+Everything above is ordered. The 10 kΩ and 20 kΩ resistors in the order aren't needed any more (see section 7); keep them as spares.
 
-- **Boost (psi).** How much extra air the turbo pushes into the engine. Negative means vacuum (cruising); positive means the turbo is working. We calculate it as *pressure inside the engine's intake minus the air pressure outside*.
-- **Knock: FBKC, FLKC, IAM.** "Knock" is fuel exploding at the wrong moment, which is bad for the engine. The ECU protects it by pulling back the spark timing.
+## 3. What Pancake shows
+
+**Subaru pages:**
+
+- **Boost (psi):** how hard the turbo pushes air in. Below 0 is vacuum (cruising); above 0 means the turbo is working. Red above 20.
+- **Knock (FBKC, FLKC, IAM):** "knock" is fuel exploding at the wrong moment. The ECU protects the engine by pulling back the spark timing.
   - **FBKC:** how much it's pulling back right now.
-  - **FLKC:** how much it has learned to pull back over time.
+  - **FLKC:** how much it has learned to pull back.
   - **IAM:** its overall confidence (1.0 is perfect).
-  - Anything below 0 (or IAM below 1) is a warning sign. [RomRaider: how Subaru knock control works](https://www.romraider.com/forum/viewtopic.php?t=6110)
-- **Coolant temperature (°C).** Don't drive hard until it's around 80 °C or higher.
-- **AFR (air/fuel ratio).** How much air there is for each bit of fuel. It's about 14.7 when cruising and should drop to about 11 under boost, because the extra fuel keeps the engine cool.
-- **Volts.** Battery and alternator health. About 14 V with the engine running is good.
+  - Anything below 0, or IAM below 1, is a warning. [How Subaru knock control works](https://www.romraider.com/forum/viewtopic.php?t=6110)
+- **Overview:** boost, coolant °C, AFR (air/fuel ratio: about 14.7 cruising, about 11 under boost) and volts (about 14 V with the engine running).
 
-## 4. Two "languages" the car speaks
+**Mini pages:**
 
-- **OBD-II** is the standard every car since 1996 must speak. It gives us boost, coolant, AFR and volts. Each question is a short code called a **PID**; for example, `010B` asks for the pressure inside the intake. [List of PIDs](https://en.wikipedia.org/wiki/OBD-II_PIDs)
-- **SSM (Subaru Select Monitor)** is Subaru's own language, and the knock values are only available through it. We ask the ECU to read specific spots in its memory. Those spots move around between ECU software versions, so we ask the ECU for its ID first, then look the spots up in [RomRaider](https://www.romraider.com/)'s definition files.
+- **RPM + gear:** amber above 10,000, red "shift" above 12,500. The R1 revs to about 13,750.
+- **Overview:** coolant °C, intake air °C, AFR and volts.
 
-## 5. The software
+**Every mode:**
 
-- [**PlatformIO**](https://platformio.org/) is the "workshop". It turns our code into firmware and copies it onto the board over USB (COM4).
-- The [**Arduino**](https://docs.arduino.cc/) framework is a friendly way to write programs for small chips. A program has `setup()`, which runs once, and `loop()`, which runs forever.
-- [**LVGL**](https://docs.lvgl.io/8.4/) is a graphics library. It draws the arcs, numbers and colours, and handles taps.
-- **Drivers:**
-  - [Arduino_GFX](https://github.com/moononournation/Arduino_GFX) knows how to send pixels to this screen's display chip (CO5300).
-  - [SensorLib](https://github.com/lewisxhe/SensorLib) reads the touch chip (CST9217).
+- **DEBUG:** the newest diary lines (section 9).
+- **MODE:** choose AUTO, SUBARU or MINI (section 5).
 
-### How the code is organised
+Colours: **white** is fine, **amber** means watch it, **red** means problem.
 
-- `platformio.ini` holds the build settings: which chip, which libraries and which USB port.
-- `include/board.h` is the wiring map: which chip pins connect to the screen and the touch chip.
-- `src/data_source.h` is where the numbers come from.
-  - Today it's a **simulator** that fakes a drive (cruise → full boost → lift off), so we can build the screens before the dongle arrives.
-  - Later we add a **Bluetooth source** with the same shape and swap it in, like changing a battery.
-- `src/detect.h` listens in the background for the OBDLink's Bluetooth "hello" (its advertisement) so Pancake knows which car it's in.
-- `src/subaru.h` is the real Subaru source: it connects to the OBDLink over Bluetooth, sends it [ELM327 `AT` commands](https://www.elmelectronics.com/wp-content/uploads/2017/01/ELM327DS.pdf), asks the ECU for OBD-II values ([PID list](https://en.wikipedia.org/wiki/OBD-II_PIDs)) and Subaru's own SSM values ([RomRaider](https://www.romraider.com/)).
-- `src/log.h` is Pancake's diary (see section 8).
-- `src/main.cpp` sets up the screen and touch, draws the pages and refreshes them about 20 times a second.
+## 4. Using it
 
-## 6. Modes: SIM, SUBARU and MINI
+- **Tap** anywhere to go to the next page. Only pages for the current car appear.
+- **Long-press** resets the peak-boost number. On DEBUG it writes a MARK into the diary instead.
+- The **blue word** at the bottom shows the current mode: **SIM** (fake numbers), **SUBARU** or **MINI**.
 
-There's no button. Pancake **figures out which car it's in by itself**, like a phone that switches to car mode when it hears the car's Bluetooth.
+## 5. Choosing the car (MODE page)
 
-1. It starts in **SIM** (fake numbers) and shows every page.
-2. Every 15 s it scans Bluetooth for 5 s. If it sees a device named **OBDLink**, it switches to **SUBARU**: Boost, Knock and Overview pages.
-3. **MINI** switches on when you type `mini` over USB (or by itself if an optional 0–25 V voltage sensor on header pin 8 sees 12 V). It then talks to the R1 ECU on its [K-line](https://en.wikipedia.org/wiki/On-board_diagnostics#OBD-II_signal_protocols) wire through a small [L9637D](https://www.st.com/en/automotive-analog-and-power/l9637.html) chip. Pages: RPM + gear (amber above 10,000, red "shift" above 12,500) and Coolant / Intake / AFR / Volts.
+Tap through to the **MODE** page. It has three big buttons; the blue one is active.
 
-The Subaru code is **written but untested**: we'll try it the first time the dongle is in the car. Knock values (FBKC/FLKC/IAM) also need your ECU's **ROM ID**, which Pancake reads and writes to its log; I then look up the memory addresses. The Mini source is still a placeholder showing `--`.
+1. **AUTO** (default): Pancake works it out by itself.
+   - It starts in **SIM** and scans Bluetooth every 15 s. When it sees the **OBDLink**, it switches to **SUBARU**.
+   - If the optional voltage sensor on header pin 8 sees 12 V, it switches to **MINI**.
+2. **SUBARU:** only looks for the OBDLink and never switches to MINI.
+3. **MINI:** goes straight to MINI and starts talking to the R1 ECU. Use this for the bench test.
 
-## 7. Using it
+Tapping a button saves your choice and **restarts Pancake** (about 2 seconds). The choice stays after you unplug it, so set it once per car.
 
-- **Tap** to switch pages. Only pages for the current car are shown.
-- **Long-press** to reset the peak-boost number (on the DEBUG page it adds a MARK instead).
-- Colours: white means fine, amber means watch it, and red means problem.
-- The blue word at the bottom shows the mode: **SIM**, **SUBARU** or **MINI**.
+## 6. Subaru setup
 
-## 8. When it doesn't work: debugging
+![Subaru setup: OBDLink CX in the OBD-II port, Pancake powered by a USB car charger](docs/subaru-setup.svg)
 
-Pancake keeps a **diary** (a log) all the time, so there's nothing to switch on. It's saved in the board's flash memory, so it survives unplugging, like a [black box](https://en.wikipedia.org/wiki/Flight_recorder) in a plane.
+1. **Plug the OBDLink CX** into the OBD-II port under the dash, by your left knee. Its light comes on.
+2. **Power Pancake** with a USB-C cable from a USB car charger in the 12 V socket.
+3. **Turn the key on** (engine on or off). There's no pairing. Within about 15 s the blue word changes from **SIM** to **SUBARU**.
+   - If it doesn't, open MODE and pick **AUTO** or **SUBARU**.
+4. **Check the DEBUG page** and send me a photo. It shows the ECU's **ROM ID**, which I need to switch on the knock numbers.
+5. **Mount Pancake** where you can glance at it without looking away from the road.
 
-1. **Tap to the last page, DEBUG.** It shows the newest 14 diary lines: Bluetooth scan results, connection steps, the dongle's answers, and a summary every 10 s.
-2. **Take a photo** of it and send it to me. That's often enough.
-3. **Long-press on DEBUG** when something weird happens (e.g. boost stuck). It writes `===== MARK =====` into the diary so we can find that moment later.
-4. **For the full story**, bring Pancake to the PC, plug it in by USB and tell me. I type `log` on its [serial port](https://en.wikipedia.org/wiki/Serial_port) to download the whole diary (and `clear` to empty it).
+Unplug the OBDLink if the car will sit for weeks, because it slowly drains the battery.
 
-Each power-up starts with `=== boot N ===`, and every line starts with seconds since power-up. The diary holds about 1 MB; old entries roll off.
-## 9. Mini / R1: shopping and setup
+## 7. Mini bench setup (R1 engine on its stand)
 
-The 2009 R1 ECU talks on one wire called the [K-line](https://en.wikipedia.org/wiki/On-board_diagnostics#OBD-II_signal_protocols), but Yamaha's "language" on it isn't public. So we plan for two ways in: **ask the ECU** (best) or **read the sensors directly** (backup that always works).
+This assumes the engine still has its **ECU** (a flat black Denso box, sticker **14B-8591A-xx**) and **wiring loom**. The battery only powers the ECU; **we never start the engine** (no oil, coolant, fuel or exhaust).
 
-Pancake has an 8-pin header (3 spare pins plus a serial pair) that takes plug-in [jumper wires](https://en.wikipedia.org/wiki/Jump_wire). **No soldering on Pancake.**
+![Mini bench wiring: Pancake header to ISO 9141 Click, Click to the R1 diagnostic plug and battery](docs/mini-bench.svg)
 
-### Three words you'll need
+**Wire colours in the picture:** red = 3.3 V, black = ground, blue/amber = data, orange = 12 V, purple = K-line.
 
-- **K-line:** a single wire the ECU uses to chat with a diagnostic tool. It works like a walkie-talkie: one side talks at a time, and the wire flips between 12 V ("1") and 0 V ("0") to send bits. Standards: [ISO 9141 / KWP2000](https://en.wikipedia.org/wiki/Keyword_Protocol_2000).
-- **Transceiver** (transmitter + receiver): a small translator chip. Pancake speaks 3.3 V on two separate wires (send and receive); the K-line is 12 V on one shared wire. The [L9637D](https://www.st.com/resource/en/datasheet/l9637.pdf) converts in both directions so neither side gets hurt.
-- **Pigtail:** a short cable with the right plug on one end and loose wires on the other. It plugs into the bike's socket, so we never cut the original wiring.
+1. **Set the Click to 3.3 V.** Move its **VCC SEL** jumper to **3V3**. Now its signals are safe for Pancake, so **no resistors are needed**.
+2. **Jumper wires from Pancake's 8-pin header to the Click:**
+   - Pin 3 (3V3) → Click **3V3**
+   - Pin 2 (GND) → Click **GND**, and also to **battery −**
+   - Pin 6 (GPIO17) → Click **RX**
+   - Pin 7 (GPIO18) → Click **TX**
+3. **Click screw terminals to the engine:**
+   - **VS** → switched 12 V (the loom's "key on" wire)
+   - **K** → the K-line wire in the R1's **diagnostic plug** (a small capped plug in the loom that connects to nothing). The [wiring diagram](https://www.manualslib.com/manual/1080239/Yamaha-2009-Yzf-R1-Y.html) shows which wire.
+   - **L** stays empty.
+4. **Power the ECU.** Check the main fuse (in the starter relay by the battery leads) is in. Loom black → battery −, loom red → battery +.
+5. **Key on.** If the ignition switch was cut off, join its two power wires (usually red to brown on Yamahas). A relay click is normal. **Don't press start.**
+6. **Power Pancake** from the laptop's USB. On the **MODE** page, pick **MINI**.
+7. **Watch the DEBUG page.** Pancake tries two "languages" and writes every reply:
+   - Yamaha's dash protocol: `dash 01 -> ...`
+   - KWP2000: `kwp 12 start -> ...`, `kwp 21 05 -> ...`
+   - Only `no reply`? Swap the wires on pins 6 and 7 (harmless at 3.3 V), then check K, 12 V and ground.
+8. **Send me the log.** Leave it plugged into the laptop and tell me. I'll type `log`, decode which bytes are RPM and temperature, and update the code.
 
-### The engine on its own: what we can read
+With the engine off we can see temperature, throttle and battery volts; RPM needs it running.
 
-The engine is out of the bike and not in the Mini yet. A bare engine can't report anything: the numbers come from the **ECU** (the engine's computer), and the ECU talks through the bike's **wiring loom**. So the question is what came with the engine:
+### Later, in the Mini
 
-- **Engine + ECU + loom:** we can talk to it on the bench. Power the ECU from a 12 V battery and connect to the diagnostic plug on the loom (a small capped 3–4 wire plug that connects to nothing), or tap the K-line wire at the ECU's connector using the [wiring diagram](https://www.manualslib.com/manual/1080239/Yamaha-2009-Yzf-R1-Y.html). With the engine not running we'd see things like temperature, throttle position and battery voltage; RPM needs it running.
-- **Engine only (no ECU):** there's nothing to talk to yet. Whoever installs it in the Mini will pick a computer: the R1's stock ECU (then use the plug above) or an aftermarket ECU (e.g. ECUMaster, Emerald, MBE, Omex), which usually sends data over CAN or serial, which is easier for us.
+- Power Pancake with a **12 V → USB-C hardwire kit** with an inline fuse, on an ignition-switched wire.
+- Optional: a **wideband O2 kit** with 0–5 V output ([14Point7 Spartan 3](https://www.14point7.com/products/spartan-3-lite)) for real AFR. Its sensor needs a bung welded into the exhaust (any exhaust shop).
+- If the Mini gets an **aftermarket ECU with CAN**, a small CAN module replaces the Click.
 
-**What to check now:** see whether the ECU and loom are with the engine. A stock 2009 R1 ECU is a flat black box about the size of a paperback, made by **Denso**, with a blue-and-white sticker reading **14B-8591A-xx** and two black plugs (one large, one small) on one edge ([photos, pages 1–2](https://ecutools.vn/wp-content/uploads/2024/10/ECUTools-Vietnam-Pinout-Dimsport-Bench-Mode-Denso-14B-8591A-XX-MICRO-2-Yamaha.pdf)). If you have it, photograph the sticker, both plugs, and any loose capped plug in the loom.
-**How to check (about 10 minutes):**
+## 8. The software
 
-1. **Look at the top of the engine.** If plugs are still clipped onto the ignition coils and fuel injectors, follow those wires. If they lead into one thick, taped bundle, that's the loom.
-2. **Follow the bundle to its end.** If the stock ECU is still attached, it ends at the flat black Denso box.
-3. **If the engine is bare,** with no wires on the coils or injectors, the loom and ECU were removed. Check the boxes and bags of parts that came with it.
-4. **Ask whoever gave you the engine:** "Did the ECU, the main wiring harness, and the key and immobilizer unit come with it?" Many R1s have an immobilizer (a ring around the ignition switch). Without the matching key and immobilizer, a stock ECU may not start the engine.
-5. **Photograph what you find,** even if you're not sure what it is.
-### Bench test: talking to the engine on a stand
+- [**PlatformIO**](https://platformio.org/) builds the firmware and copies it onto Pancake over USB (COM4).
+- [**Arduino**](https://docs.arduino.cc/): every program has `setup()` (runs once) and `loop()` (runs forever).
+- [**LVGL**](https://docs.lvgl.io/8.4/) draws the arcs, numbers and buttons, and handles taps.
+- Drivers: [Arduino_GFX](https://github.com/moononournation/Arduino_GFX) for the screen, [SensorLib](https://github.com/lewisxhe/SensorLib) for touch.
 
-This assumes the ECU and loom are still attached and you have a 12 V battery. The battery powers only the **ECU** (the engine's computer); we never crank or start the engine.
+**Where things live:**
 
-**What to buy (one DigiKey Canada order):**
+- `include/board.h`: which chip pin goes where.
+- `src/main.cpp`: screen, touch, pages, MODE buttons, and picking the car.
+- `src/data_source.h`: the shape every data source shares, plus the **simulator** (a fake drive).
+- `src/detect.h`: listens for the OBDLink's Bluetooth "hello".
+- `src/subaru.h`: talks to the OBDLink using [ELM327 commands](https://www.elmelectronics.com/wp-content/uploads/2017/01/ELM327DS.pdf), standard [OBD-II PIDs](https://en.wikipedia.org/wiki/OBD-II_PIDs), and Subaru's own **SSM** language for knock ([RomRaider](https://www.romraider.com/)).
+- `src/mini.h`: talks to the R1 ECU on the K-line ([ISO 9141 / KWP2000](https://en.wikipedia.org/wiki/Keyword_Protocol_2000)).
+- `src/log.h`: the diary.
 
-| Qty | DigiKey part # | What it is |
-|---|---|---|
-| 1 | 1471-MIKROE-4331-ND | [K-line module (MikroE ISO 9141 Click)](https://www.digikey.ca/en/products/detail/mikroelektronika/MIKROE-4331/13404499): lets Pancake talk to the ECU |
-| 1 | 1528-2176-ND | [Female-to-female jumper wires (Adafruit 3141)](https://www.digikey.ca/en/products/detail/adafruit-industries-llc/3141/7244962): slide straight onto pins |
-| 10 | CF14JT10K0CT-ND | [10 kΩ resistor](https://www.digikey.ca/en/products/detail/stackpole-electronics-inc/CF14JT10K0/1741265) |
-| 10 | CF14JT20K0CT-ND | 20 kΩ resistor |
+## 9. When it doesn't work: debugging
 
-- Buy 10 of each resistor; it's cheaper than 5 at DigiKey, and spares help if you lose one.
-- The resistors bring the module's 5 V down to the 3.3 V Pancake can take. Twist them onto the wires; no breadboard needed.
-- Amazon.ca only sells the bare K-line chip, which needs soldering.
+Pancake keeps a **diary** all the time, saved in its memory so it survives unplugging, like a plane's [black box](https://en.wikipedia.org/wiki/Flight_recorder).
 
-**Steps:**
-1. **Power the ECU:** check the loom's main fuse (inside the starter relay, next to the battery leads) is in. Connect the loom's black lead to battery −, then its red lead to battery +. Tape up any loose wire ends.
-2. **Turn the "key" on.** If the ignition switch is still on the loom, turn it on. If it was cut off, join its two power wires using the [wiring diagram](https://www.manualslib.com/manual/1080239/Yamaha-2009-Yzf-R1-Y.html) (on Yamahas usually red to brown).
-3. **Don't press the starter.** The engine has no oil, coolant, fuel or exhaust connected. A relay click when the key turns on is normal.
-4. **Hook up Pancake** (power it from the laptop's USB). Jumper wires plug onto Pancake's 8-pin header:
+1. **Tap to DEBUG.** It shows the newest lines: Bluetooth scans, connection steps, ECU replies and a summary every 10 s.
+2. **Take a photo** and send it to me. That's often enough.
+3. **Long-press on DEBUG** the moment something weird happens. It writes `===== MARK =====` so we can find it later.
+4. **For the full story,** plug Pancake into the PC and tell me. I type `log` to download everything (`clear` empties it).
 
-   | Pancake header pin | Goes to |
-   |---|---|
-   | 1 (5 V) | L9637D **VCC** |
-   | 2 (GND) | L9637D **GND** and battery − |
-   | 6 (GPIO17) | L9637D **TX** |
-   | 7 (GPIO18) | L9637D **RX** through the 10 kΩ resistor; the 20 kΩ goes from pin 7 to GND |
+Each power-up starts with `=== boot N ===`; each line starts with seconds since power-up. Old lines roll off after about 1 MB.
 
-   Also: L9637D **K** to the diagnostic plug's K-line wire, L9637D **VBAT** to the switched 12 V.
-
-   The same wiring as a list:
-   - Pin 1 (5 V) → L9637D VCC.
-   - Pin 2 (GND) → L9637D GND and battery −.
-   - Pin 6 → L9637D TX.
-   - Pin 7 → 10 kΩ → L9637D RX; and pin 7 → 20 kΩ → GND.
-   - L9637D K → K-line wire; L9637D VBAT → switched 12 V.
-5. **Test:** type `mini` over USB serial. Pancake tries two "languages" in turn and writes every reply to its log as hex bytes:
-   - Yamaha's dashboard protocol: lines like `dash 01 -> ...`.
-   - KWP2000, the standard diagnostic protocol: lines like `kwp 12 start -> ...` and `kwp 21 05 -> ...`.
-   - If neither answers you'll see `no reply` every few seconds: check the K-line wire, the 12 V and the shared ground.
-
-   Type `log` and send me the output. Yamaha doesn't publish which bytes mean RPM or temperature, so I'll decode them from your log and update the code.
-
-With the engine off we can read temperature, throttle position and battery voltage; RPM needs it running. The immobilizer only stops the engine from running; the ECU should still answer with the key on.
-
-### Later, in the car
-
-- **12 V → USB-C hardwire kit with an inline fuse** to power Pancake with the ignition.
-- Optional: **wideband O2 kit** with 0–5 V output ([14Point7 Spartan 3](https://www.14point7.com/products/spartan-3-lite)) for real AFR.
-- If the Mini gets an **aftermarket ECU with CAN**: an SN65HVD230 CAN module replaces the L9637D.
-
-### Do I need to solder?
-
-- **Pancake:** no. Jumper wires plug onto its header.
-- **Modules:** no, if you buy versions with pins already soldered. Otherwise it's 4–6 easy joints.
-- **Car wiring:** no. Use lever connectors or crimp terminals.
-- **Wideband:** its sensor needs a threaded bung **welded** into the exhaust. Any exhaust shop does this in minutes.
-
-### Setup steps
-
-1. **Photos first:** the ECU label (part number), the diagnostic connector, and whether the ECU is stock R1 or aftermarket.
-2. **Bench test:** follow the bench-test steps above with the engine on its stand. The R1 code is ready and logs what the ECU says.
-3. **In the car:** plug into the diagnostic connector, ignition on, check the DEBUG page (section 8).
-4. **Power:** fuse-tap an ignition-switched 12 V wire to the USB-C kit.
-5. **Backup if the ECU won't talk:** read the tach wire (RPM), battery volts and wideband AFR directly.
-6. **Later:** wideband sensor in the exhaust, connected to a spare pin.
 ## 10. Progress
 
-1. ✅ Got the PC to see the board. The first USB cable was charge-only, with no data wires inside.
-2. ✅ Picked and ordered the OBDLink CX dongle.
-3. ✅ Pancake's screens running on simulated data.
-4. ✅ Auto-detect modes (SIM → SUBARU when the OBDLink is seen) and Mini pages.
-5. ✅ Subaru code written (Bluetooth, OBD-II, SSM) and an always-on debug diary.
-6. ⏳ When the dongle arrives: first test in the car, then fill in knock addresses from the ROM ID.
-7. ✅ Mini code: K-line probe (Yamaha dash protocol, then KWP2000), battery volts, `mini` command.
-8. ⏳ Mini bench test: send me the log so I can decode RPM and temperature; optional wideband AFR sensor.
-9. ⏳ In the car: power it from a USB car charger and mount it where you can see it.
+1. ✅ Pancake runs: screens, touch, simulator, auto-detect, debug diary.
+2. ✅ Subaru code written (Bluetooth, OBD-II, SSM). OBDLink CX ordered.
+3. ✅ Mini code written: K-line probe (dash protocol, then KWP2000) and battery volts.
+4. ✅ MODE page: pick the car on the screen, no PC needed.
+5. ✅ Mini parts ordered (ISO 9141 Click, jumper wires).
+6. ⏳ **Subaru:** first test in the car, then knock numbers from the ROM ID.
+7. ⏳ **Mini:** bench test, send the log, decode RPM and temperature.
+8. ⏳ Mount in both cars; optional wideband AFR for the Mini.
 
-## 11. Safety notes
+## 11. Safety
 
-- We only **read** data and never write to the ECU, so this can't change how the car runs.
-- Glance, don't stare. Mount it near your line of sight and don't fiddle with it while driving.
-- Unplug the dongle if the car will sit for weeks, because it slowly draws power from the battery.
+- Pancake only **reads**. It never writes to an ECU, so it can't change how an engine runs.
+- Glance, don't stare. Don't fiddle with it while driving.
+- On the bench: **never press start**, tape loose wire ends, and connect battery − first.
