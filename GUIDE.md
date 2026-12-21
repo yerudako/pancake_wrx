@@ -215,3 +215,18 @@ Not sure which it is? Send a photo of the Click before wiring.
 - **Boost:** how hard the turbo pushes extra air into the engine (Subaru only).
 - **Coolant:** the liquid that carries heat away from the engine. Too cold means not warmed up yet; too hot is bad.
 - **ECU:** the engine's computer. **CAN** and **K-line** are two kinds of wire the ECU uses to talk to tools like Pancake.
+
+### What's the difference between K-line and CAN?
+
+Both let an engine's computer (ECU) talk to other devices.
+
+- **K-line** is the old, simple one. It uses 1 wire and is slow (about 10 thousand bits a second). It works like a phone call: a tool asks, the ECU answers, and they take turns. Older cars and many motorbikes use it, including the R1.
+- **CAN** is the newer one. It uses 2 twisted wires and is about 50× faster. It works like a group chat: the engine, ABS, dash and airbags all post messages on one network, all the time. US cars have had it since 2008, including the WRX.
+
+### Why can't the Mini use the OBD-II port and the OBDLink?
+
+The problem is the language, not the wire.
+
+- **OBD-II is a law for cars, not bikes.** Every US car since 1996 has the OBD-II plug and answers standard questions like "what's the RPM?". The 2009 R1 is a motorbike engine, so it doesn't have to.
+- **The R1 speaks Yamaha's own language.** Its ECU has a small Yamaha diagnostic plug with a K-line wire, but no OBD-II plug. It doesn't understand the standard questions, so the OBDLink would get no useful answers.
+- **So Pancake talks to it directly** through the ISO 9141 Click. It tries the Yamaha dash language and then KWP2000, and the bench-test log will show which one the ECU answers.
