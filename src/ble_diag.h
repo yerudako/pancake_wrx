@@ -111,7 +111,7 @@ static void tick(const char *mode) {
         if (kind == 1) xSemaphoreTake(dlog::mtx, portMAX_DELAY);
         file = LittleFS.open(kind == 1 ? (index == 0 ? dlog::OLD : dlog::PATH) : drive::path(index).c_str(), "r");
         if (file && kind == 2) file.readStringUntil('\n');
-        remaining = file ? file.size() - file.position() : 0;
+        remaining = file && file.size() >= file.position() ? file.size() - file.position() : 0;
         if (kind == 1) xSemaphoreGive(dlog::mtx);
         index++;
       }
@@ -128,8 +128,7 @@ static void tick(const char *mode) {
         queueText(kind == 1 ? "--- LOG END ---\n" : "--- DRIVE END ---\n"); kind = 0;
       }
     } else if (live && seen != dlog::version) {
-      // Best effort rolling tail; overlapping lines are intentional.
-      seen = dlog::version; queueText(dlog::tail());
+      queueText(dlog::since(seen));
     }
   }
   if (offset < pending.length()) {
