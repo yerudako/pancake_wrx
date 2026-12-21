@@ -116,10 +116,18 @@ The engine is out of the bike and not in the Mini yet. A bare engine can't repor
 
 This assumes the ECU and loom are still attached and you have a 12 V battery. The battery powers only the **ECU** (the engine's computer); we never crank or start the engine.
 
-**What to buy:**
-1. **K-line module:** [MikroE ISO 9141 Click (MIKROE-4331)](https://www.digikey.ca/en/products/detail/mikroelektronika/MIKROE-4331/13404499) from DigiKey Canada. It's an L9637 board with pins already soldered and screw terminals for the bike's wires. Amazon.ca only sells the bare chip, which would need soldering.
-2. **Female-to-female jumper wires:** [ELEGOO 40 pcs, 20 cm (Amazon.ca)](https://www.amazon.ca/ELEGOO-Breadboard-Multicolor-compatible-programming/dp/B0H6F428L1). They slide straight onto pins.
-3. **10 kΩ and 20 kΩ resistors:** [resistor kit with both values (Amazon.ca)](https://www.amazon.ca/Resistor-Resistors-Assortment-Breadboard-Electronics/dp/B0GWQJPM3Q). The module puts out 5 V and Pancake only takes 3.3 V; these two bring it down. Twist them onto the wires; no breadboard needed.
+**What to buy (one DigiKey Canada order):**
+
+| Qty | DigiKey part # | What it is |
+|---|---|---|
+| 1 | 1471-MIKROE-4331-ND | [K-line module (MikroE ISO 9141 Click)](https://www.digikey.ca/en/products/detail/mikroelektronika/MIKROE-4331/13404499): lets Pancake talk to the ECU |
+| 1 | 1528-1379-ND | [Female-to-female jumper wires (Adafruit 266)](https://www.digikey.ca/en/products/detail/adafruit-industries-llc/266/5629427): slide straight onto pins |
+| 5 | CF14JT10K0CT-ND | [10 kΩ resistor](https://www.digikey.ca/en/products/detail/stackpole-electronics-inc/CF14JT10K0/1741265) |
+| 5 | CF14JT20K0CT-ND | 20 kΩ resistor |
+
+- Buy 5 of each resistor; they cost pennies, and spares help if you lose one.
+- The resistors bring the module's 5 V down to the 3.3 V Pancake can take. Twist them onto the wires; no breadboard needed.
+- Amazon.ca only sells the bare K-line chip, which needs soldering.
 
 **Steps:**
 1. **Power the ECU:** check the loom's main fuse (inside the starter relay, next to the battery leads) is in. Connect the loom's black lead to battery −, then its red lead to battery +. Tape up any loose wire ends.
