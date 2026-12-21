@@ -12,4 +12,5 @@
 #define LV_FONT_MONTSERRAT_48 1
 #define LV_FONT_DEFAULT &lv_font_montserrat_20
 #define LV_USE_METER 1
+#define LV_SPRINTF_USE_FLOAT 1
 #endif

@@ -3,5 +3,5 @@
 A custom round gauge for a 2008–2014 Subaru WRX on a [Waveshare ESP32-S3-Touch-AMOLED-1.75](https://www.waveshare.com/wiki/ESP32-S3-Touch-AMOLED-1.75). It shows boost, knock (FBKC/FLKC/IAM), coolant, AFR and volts, read from an [OBDLink CX](https://www.obdlink.com/products/obdlink-cx/) over Bluetooth LE.
 
 - **How it works (plain English):** [GUIDE.md](GUIDE.md)
-- **Build and flash:** `pio run -t upload` (the board shows up as a USB serial port, COM4 here)
+- **Build and flash:** `pio run -t upload` (the board shows up as a USB serial port, COM4 here). On Windows, set `PYTHONIOENCODING=utf-8` first or the upload hangs on the progress bar.
 - **Status:** gauge UI runs on simulated data; the Bluetooth OBD source comes next.
