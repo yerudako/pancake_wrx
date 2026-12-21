@@ -355,7 +355,7 @@ void setup() {
 }
 
 void loop() {
-  static uint32_t lastUi = 0, debugVer = 0;
+  static uint32_t lastUi = 0;
   static String serialCmd;
   while (Serial.available()) {
     char c = Serial.read();
@@ -396,7 +396,6 @@ void loop() {
   drive::tick();
   diag::tick(source->name());
   if (page == DEBUG_PAGE) {
-    debugVer = dlog::version;
     String status = diag::screen();
     if (!status.length()) status = dlog::tail();
     if (status != lv_label_get_text(debugLbl)) lv_label_set_text(debugLbl, status.c_str());
