@@ -131,7 +131,7 @@ With the engine off we can see temperature, throttle and battery volts; RPM need
 ### Later, in the Mini
 
 - Power Pancake with a **12 V → USB-C hardwire kit** with an inline fuse, on an ignition-switched wire.
-- Optional: a **wideband O2 kit** with 0–5 V output ([14Point7 Spartan 3](https://www.14point7.com/products/spartan-3-lite)) for real AFR. Its sensor needs a bung welded into the exhaust (any exhaust shop).
+- Optional: an **air/fuel sensor kit** ([14Point7 Spartan 3](https://www.14point7.com/products/spartan-3-lite)). The R1 can't tell us how rich or lean it's running, so this adds a sensor that sniffs the exhaust. An exhaust shop welds a small threaded nut into the exhaust pipe for it to screw into. See [What do AFR, O2 and the other car words mean?](#what-do-afr-o2-and-the-other-car-words-mean)
 - If the Mini gets an **aftermarket ECU with CAN**, a small CAN module replaces the Click.
 
 ## 8. The software
@@ -171,7 +171,7 @@ Each power-up starts with `=== boot N ===`; each line starts with seconds since 
 5. ✅ Mini parts ordered (ISO 9141 Click, jumper wires).
 6. ⏳ **Subaru:** first test in the car, then knock numbers from the ROM ID.
 7. ⏳ **Mini:** bench test, send the log, decode RPM and temperature.
-8. ⏳ Mount in both cars; optional wideband AFR for the Mini.
+8. ⏳ Mount in both cars; optional air/fuel sensor for the Mini.
 
 ## 11. Safety
 
@@ -195,3 +195,14 @@ Pancake's pins are 3.3 V. More than that can damage them, so pick one of these.
 - Pancake **IO17** → Click **RX** directly. Pancake's 3.3 V is a bit low for a 5V chip, so this side may not work. If you only see `no reply`, use Option 1.
 
 Not sure which it is? Send a photo of the Click before wiring.
+
+### What do AFR, O2 and the other car words mean?
+
+- **AFR (air/fuel ratio):** how much air the engine mixes with each bit of fuel. 14.7 parts air to 1 part fuel is "just right" for cruising. A lower number is **rich** (extra fuel, safe but wasteful). A higher number is **lean** (too little fuel), which makes the engine run hot and can damage it under hard throttle. That's why Pancake turns AFR yellow or red when it gets too lean.
+- **O2 sensor (oxygen sensor):** a sensor in the exhaust pipe that measures leftover oxygen. That tells you the AFR.
+- **Wideband:** an O2 sensor that reads the exact AFR. Most cars only have a cheaper "narrowband" one that just says "rich" or "lean".
+- **0–5 V output:** the sensor kit sends its reading as a voltage between 0 and 5 volts, which Pancake can read on a spare pin.
+- **Bung:** a small threaded nut welded onto the exhaust pipe so the sensor can screw in.
+- **Boost:** how hard the turbo pushes extra air into the engine (Subaru only).
+- **Coolant:** the liquid that carries heat away from the engine. Too cold means not warmed up yet; too hot is bad.
+- **ECU:** the engine's computer. **CAN** and **K-line** are two kinds of wire the ECU uses to talk to tools like Pancake.
