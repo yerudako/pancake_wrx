@@ -99,9 +99,9 @@ The gauge has an 8-pin header (3 spare pins plus a serial pair) that takes plug-
 
 ### Where is the diagnostic plug in an engine swap?
 
-The plug belongs to the **wiring loom**, not the bike. When an R1 engine goes into a Mini, the builder picks one of two setups:
+The plug belongs to the **wiring loom**, not the bike. Whoever put the R1 engine into the Mini (a person or shop, not Mini or Yamaha) had to choose a computer to run it, one of two setups:
 
-- **Stock Yamaha ECU:** they usually bring the bike's loom along and trim it. The diagnostic plug may still be there: a small capped 3–4 wire plug that connects to nothing. If it was cut off, we can tap the K-line wire right at the ECU's connector, using the [wiring diagram](https://www.manualslib.com/manual/1080239/Yamaha-2009-Yzf-R1-Y.html).
+- **Stock Yamaha ECU:** they usually moved the R1's loom over with the engine and trim it. The diagnostic plug may still be there: a small capped 3–4 wire plug that connects to nothing. If it was cut off, we can tap the K-line wire right at the ECU's connector, using the [wiring diagram](https://www.manualslib.com/manual/1080239/Yamaha-2009-Yzf-R1-Y.html).
 - **Aftermarket ECU** (e.g. ECUMaster, Emerald, MBE, Omex): there's no Yamaha plug at all. These ECUs usually output data on CAN or serial, which is easier for us.
 
 To find out, locate the ECU. In a Mini it's usually under the dash, in the passenger footwell or in the boot (trunk). A stock 2009 R1 ECU is a small metal box with a Yamaha part number on its label, often starting with **14B**. An aftermarket one has the maker's name printed on it.
