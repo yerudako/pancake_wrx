@@ -47,6 +47,7 @@ Everything above is ordered. The 10 kΩ and 20 kΩ resistors in the order aren't
 
 **Every mode:**
 
+- **G-FORCE:** a dot shows how hard the car pushes you. Braking moves it up, speeding up moves it down, and corners move it sideways. The inner ring is 0.5 g and the outer ring 1 g. Yellow above 0.4 g, red above 0.8 g; **pk** is the biggest so far. It uses a motion sensor built into the board, so it works in any car, even in demo mode.
 - **DEBUG:** the newest diary lines (section 9).
 - **MODE:** choose AUTO, SUBARU or MINI (section 5).
 
@@ -65,7 +66,8 @@ In demo mode every third boost pull goes red on purpose so you can see it.
 ## 4. Using it
 
 - **Tap** anywhere to go to the next page. Only pages for the current car appear.
-- **Long-press** resets the peak-boost number. On DEBUG it writes a MARK into the diary instead.
+- **Long-press** resets the peak-boost number. On G-FORCE it sets "level" and resets the peak (do it parked). On DEBUG it writes a MARK into the diary instead.
+- Pancake also beeps once when it starts, if a small speaker is plugged into its 2-pin speaker socket (the board comes without one).
 - The **blue word** at the bottom shows the current mode: **SIM** (fake numbers), **SUBARU** or **MINI**.
 
 ## 5. Choosing the car (MODE page)
@@ -166,10 +168,11 @@ Each power-up starts with `=== boot N ===`; each line starts with seconds since 
 2. ✅ Subaru code written (Bluetooth, OBD-II, SSM). OBDLink CX ordered.
 3. ✅ Mini code written: K-line probe (dash protocol, then KWP2000) and battery volts.
 4. ✅ MODE page: pick the car on the screen, no PC needed.
-5. ✅ Mini parts ordered (ISO 9141 Click, jumper wires).
-6. ⏳ **Subaru:** first test in the car, then check the duty numbers look right.
-7. ⏳ **Mini:** bench test, send the log, decode RPM and temperature.
-8. ⏳ Mount in both cars; optional air/fuel sensor for the Mini.
+5. ✅ G-FORCE page and start-up beep.
+6. ✅ Mini parts ordered (ISO 9141 Click, jumper wires).
+7. ⏳ **Subaru:** first test in the car, then check the duty numbers look right.
+8. ⏳ **Mini:** bench test, send the log, decode RPM and temperature.
+9. ⏳ Mount in both cars; optional air/fuel sensor for the Mini.
 
 ## 11. Safety
 

@@ -10,6 +10,8 @@
 #include "log.h"
 #include "subaru.h"
 #include "mini.h"
+#include "sound.h"
+#include "gforce.h"
 
 static Arduino_DataBus *bus = new Arduino_ESP32QSPI(PIN_LCD_CS, PIN_LCD_SCLK, PIN_LCD_D0, PIN_LCD_D1, PIN_LCD_D2, PIN_LCD_D3);
 static Arduino_CO5300 *gfx = new Arduino_CO5300(bus, PIN_LCD_RST, 0, LCD_W, LCD_H, 6, 0, 0, 0);
@@ -57,8 +59,8 @@ static void touchCb(lv_indev_drv_t *, lv_indev_data_t *data) {
 
 // ---------- UI ----------
 static const lv_color_t C_BG = lv_color_black();
-static const int NPAGES = 7, DEBUG_PAGE = 5;
-static const uint8_t pageCars[NPAGES] = {CAR_SUBARU, CAR_SUBARU, CAR_SUBARU, CAR_MINI, CAR_MINI, CAR_ALL, CAR_ALL};
+static const int NPAGES = 8, G_PAGE = 5, DEBUG_PAGE = 6;
+static const uint8_t pageCars[NPAGES] = {CAR_SUBARU, CAR_SUBARU, CAR_SUBARU, CAR_MINI, CAR_MINI, CAR_ALL, CAR_ALL, CAR_ALL};
 static lv_obj_t *pages[NPAGES];
 static int page = 0;
 
@@ -68,6 +70,8 @@ static lv_obj_t *rpmArc, *rpmVal, *gearVal;
 static lv_obj_t *mnCoolant, *mnIat, *mnVolts, *mnAfr;
 static lv_obj_t *wgVal, *injVal;
 static lv_obj_t *debugLbl;
+static lv_obj_t *gDot, *gVal, *gPeak;
+static const int G_R = 160;  // pixels per 1 g
 
 static lv_obj_t *mkPage() {
   lv_obj_t *p = lv_obj_create(lv_scr_act());
@@ -117,6 +121,7 @@ static void onTap(lv_event_t *) { nextPage(page); }
 
 static void onLongPress(lv_event_t *) {
   if (page == DEBUG_PAGE) LOG("===== MARK (long-press) =====");
+  else if (page == G_PAGE) gforce::zero();
   else peakBoost = -99;
 }
 
@@ -193,10 +198,43 @@ static void buildUi() {
   lv_obj_t **mnVals[] = {&mnCoolant, &mnIat, &mnAfr, &mnVolts};
   mkGrid(pages[4], mnNames, mnVals);
 
-  // Page 5: debug log tail (all modes)
+  // Page 5: G-force (all modes)
   pages[5] = mkPage();
-  mkLabel(pages[5], &lv_font_montserrat_14, lv_color_hex(0x00a0ff), LV_ALIGN_TOP_MID, 0, 40, "DEBUG  (hold = mark)");
-  debugLbl = lv_label_create(pages[5]);
+  for (int r : {G_R / 2, G_R}) {
+    lv_obj_t *c = lv_obj_create(pages[5]);
+    lv_obj_remove_style_all(c);
+    lv_obj_set_size(c, 2 * r, 2 * r);
+    lv_obj_center(c);
+    lv_obj_set_style_radius(c, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_border_width(c, 2, 0);
+    lv_obj_set_style_border_color(c, lv_color_hex(0x303030), 0);
+    lv_obj_add_flag(c, LV_OBJ_FLAG_EVENT_BUBBLE);
+  }
+  for (int v = 0; v < 2; v++) {
+    lv_obj_t *l = lv_obj_create(pages[5]);
+    lv_obj_remove_style_all(l);
+    lv_obj_set_size(l, v ? 2 : 2 * G_R, v ? 2 * G_R : 2);
+    lv_obj_center(l);
+    lv_obj_set_style_bg_opa(l, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(l, lv_color_hex(0x303030), 0);
+    lv_obj_add_flag(l, LV_OBJ_FLAG_EVENT_BUBBLE);
+  }
+  mkLabel(pages[5], &lv_font_montserrat_20, lv_color_hex(0x9a9a9a), LV_ALIGN_CENTER, 0, -195, "G-FORCE");
+  gVal = mkLabel(pages[5], &lv_font_montserrat_28, lv_color_white(), LV_ALIGN_CENTER, -50, 195, "0.00");
+  gPeak = mkLabel(pages[5], &lv_font_montserrat_20, lv_color_hex(0xffb000), LV_ALIGN_CENTER, 55, 197, "pk 0.00");
+  gDot = lv_obj_create(pages[5]);
+  lv_obj_remove_style_all(gDot);
+  lv_obj_set_size(gDot, 30, 30);
+  lv_obj_set_style_radius(gDot, LV_RADIUS_CIRCLE, 0);
+  lv_obj_set_style_bg_opa(gDot, LV_OPA_COVER, 0);
+  lv_obj_set_style_bg_color(gDot, lv_color_hex(0x00a0ff), 0);
+  lv_obj_add_flag(gDot, LV_OBJ_FLAG_EVENT_BUBBLE);
+  lv_obj_center(gDot);
+
+  // Page 6: debug log tail (all modes)
+  pages[6] = mkPage();
+  mkLabel(pages[6], &lv_font_montserrat_14, lv_color_hex(0x00a0ff), LV_ALIGN_TOP_MID, 0, 40, "DEBUG  (hold = mark)");
+  debugLbl = lv_label_create(pages[6]);
   lv_obj_set_width(debugLbl, 360);
   lv_label_set_long_mode(debugLbl, LV_LABEL_LONG_CLIP);
   lv_obj_set_style_text_font(debugLbl, &lv_font_montserrat_14, 0);
@@ -204,11 +242,11 @@ static void buildUi() {
   lv_obj_align(debugLbl, LV_ALIGN_TOP_MID, 0, 70);
   lv_label_set_text(debugLbl, "");
 
-  // Page 6: choose mode (saved, then restart)
-  pages[6] = mkPage();
-  mkLabel(pages[6], &lv_font_montserrat_20, lv_color_hex(0x9a9a9a), LV_ALIGN_TOP_MID, 0, 50, "MODE");
+  // Page 7: choose mode (saved, then restart)
+  pages[7] = mkPage();
+  mkLabel(pages[7], &lv_font_montserrat_20, lv_color_hex(0x9a9a9a), LV_ALIGN_TOP_MID, 0, 50, "MODE");
   for (int i = 0; i < 3; i++) {
-    lv_obj_t *b = lv_btn_create(pages[6]);
+    lv_obj_t *b = lv_btn_create(pages[7]);
     lv_obj_set_size(b, 240, 80);
     lv_obj_align(b, LV_ALIGN_CENTER, 0, (i - 1) * 100);
     lv_obj_set_style_radius(b, 40, 0);
@@ -228,6 +266,15 @@ static void setColored(lv_obj_t *l, const char *fmt, float v, bool warn, bool ba
   if (isnan(v)) { lv_label_set_text(l, "--"); warn = bad = false; }
   else lv_label_set_text_fmt(l, fmt, v);
   lv_obj_set_style_text_color(l, bad ? lv_color_hex(0xff3030) : warn ? lv_color_hex(0xffb000) : lv_color_white(), 0);
+}
+
+static void updateG() {
+  float g = sqrtf(gforce::lat * gforce::lat + gforce::lon * gforce::lon);
+  float k = g > 1.1f ? 1.1f / g : 1;  // keep the dot on screen
+  lv_obj_align(gDot, LV_ALIGN_CENTER, (int)(gforce::lat * k * G_R), (int)(-gforce::lon * k * G_R));
+  lv_obj_set_style_bg_color(gDot, g > 0.8f ? lv_color_hex(0xff3030) : g > 0.4f ? lv_color_hex(0xffb000) : lv_color_hex(0x00a0ff), 0);
+  lv_label_set_text_fmt(gVal, "%.2f g", g);
+  lv_label_set_text_fmt(gPeak, "pk %.2f", gforce::peak);
 }
 
 static void updateUi() {
@@ -305,6 +352,10 @@ void setup() {
   if (mode == MODE_MINI) r1::forced = true;
   LOG("boot mode %s", modeNames[mode]);
 
+  gforce::begin();
+  gforce::zero();
+  sound::begin();
+  sound::beep();
   buildUi();
   setSource(mode != MODE_SUBARU && MiniSource::detect() ? (DataSource *)&mini : &sim);
   if (source == &sim) startDetection();
@@ -320,6 +371,7 @@ void loop() {
     if (serialCmd == "log") dlog::dump(Serial);
     else if (serialCmd == "clear") dlog::clear();
     else if (serialCmd == "mini") r1::forced = true;
+    else if (serialCmd == "beep") sound::beep();
     serialCmd = "";
   }
   static uint32_t lastMiniCheck = 0;
@@ -335,6 +387,12 @@ void loop() {
   if (m.valid && millis() - lastUi > 50) {
     lastUi = millis();
     updateUi();
+  }
+  static uint32_t lastG = 0;
+  if (millis() - lastG >= 20) {
+    lastG = millis();
+    gforce::poll();
+    if (page == G_PAGE) updateG();
   }
   if (page == DEBUG_PAGE && debugVer != dlog::version) {
     debugVer = dlog::version;
