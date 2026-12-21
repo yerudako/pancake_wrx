@@ -13,6 +13,7 @@ static int head = 0;
 static volatile uint32_t version = 0;
 static SemaphoreHandle_t mtx = nullptr;
 static bool fsOk = false;
+static int bootNo = 0;
 
 static void logf(const char *fmt, ...) {
   char msg[200];
@@ -52,6 +53,7 @@ static void begin() {
     b = LittleFS.open("/boot.txt", "w");
     if (b) { b.print(boot); b.close(); }
   }
+  bootNo = boot;
   logf("=== boot %d (flash log %s) ===", boot, fsOk ? "ok" : "FAILED");
 }
 

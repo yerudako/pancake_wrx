@@ -34,8 +34,7 @@ Everything above is ordered. The 10 kΩ and 20 kΩ resistors in the order aren't
 
 **Subaru pages:**
 
-- **Boost (psi):** how hard the turbo pushes air in. Below 0 is vacuum (cruising); above 0 means the turbo is working. Red above 20.
-- **Overview:** boost, coolant °C, AFR (air/fuel ratio: about 14.7 cruising, about 11 under boost) and volts (about 14 V with the engine running).
+- **Boost (psi):** how hard the turbo pushes air in. Below 0 is vacuum (cruising); above 0 means the turbo is working. Yellow above 0, red above 20.
 - **Duty:**
   - **Wastegate %:** how hard the ECU holds the turbo's wastegate shut to make boost. Yellow above 90% means it's running out of room.
   - **Injector %:** how much of the time the fuel injectors are open. Yellow above 85%, red above 95% means they're maxed out.
@@ -43,7 +42,10 @@ Everything above is ordered. The 10 kΩ and 20 kΩ resistors in the order aren't
 **Mini pages:**
 
 - **RPM + gear:** amber above 10,000, red "shift" above 12,500. The R1 revs to about 13,750.
-- **Overview:** coolant °C, intake air °C, AFR and volts.
+
+**Both cars:**
+
+- **Overview:** coolant °C, intake air °C, AFR (air/fuel ratio: about 14.7 cruising, about 11 under boost) and volts (about 14 V with the engine running).
 
 **Every mode:**
 
@@ -53,12 +55,11 @@ Everything above is ordered. The 10 kΩ and 20 kΩ resistors in the order aren't
 
 Colours: **white** is fine, **yellow** means watch it, **red** means problem.
 
-On the overview pages:
-- **Boost:** yellow above 18 psi, red above 21.
+On the overview page:
 - **Coolant:** yellow when cold (Subaru under 70 °C, Mini under 60 °C, so take it easy) or above 100 °C; red above 108 °C.
 - **AFR on boost (Subaru):** yellow above 11.8, red above 12.5 (too lean).
 - **AFR (Mini):** yellow above 15.5, red above 16.5.
-- **Intake air (Mini):** yellow above 50 °C, red above 65 °C.
+- **Intake air:** yellow above 50 °C, red above 65 °C.
 - **Volts:** yellow under 13.0 or over 14.8; red under 12.0.
 
 In demo mode every third boost pull goes red on purpose so you can see it.
@@ -66,9 +67,16 @@ In demo mode every third boost pull goes red on purpose so you can see it.
 ## 4. Using it
 
 - **Tap** anywhere to go to the next page. Only pages for the current car appear.
-- **Long-press** resets the peak-boost number. On G-FORCE it sets "level" and resets the peak (do it parked). On DEBUG it writes a MARK into the diary instead.
+- **Long-press** resets the peak-boost number. On G-FORCE it **calibrates**: mount Pancake at its final angle, park on flat ground, sit still and hold until it beeps. Pancake remembers this, even after a restart. Until you calibrate, it guesses "level" by itself over about 20 s. On DEBUG it writes a MARK into the diary instead.
 - Pancake also beeps once when it starts, if a small speaker is plugged into its 2-pin speaker socket (the board comes without one).
 - The **blue word** at the bottom shows the current mode: **SIM** (fake numbers), **SUBARU** or **MINI**.
+
+## 4b. Drive recorder
+
+- Whenever Pancake reads a real car (not demo mode), it saves every number 5 times a second into its own memory.
+- It keeps about the last **1½ hours**. When it fills up, the oldest part is deleted.
+- Each start makes a new file, so you can tell drives apart.
+- **To get it:** plug Pancake into the PC and tell me. I type `drive` to download it as a spreadsheet file (`driveclear` empties it).
 
 ## 5. Choosing the car (MODE page)
 
@@ -168,7 +176,7 @@ Each power-up starts with `=== boot N ===`; each line starts with seconds since 
 2. ✅ Subaru code written (Bluetooth, OBD-II, SSM). OBDLink CX ordered.
 3. ✅ Mini code written: K-line probe (dash protocol, then KWP2000) and battery volts.
 4. ✅ MODE page: pick the car on the screen, no PC needed.
-5. ✅ G-FORCE page and start-up beep.
+5. ✅ G-FORCE page (with calibration), start-up beep and drive recorder.
 6. ✅ Mini parts ordered (ISO 9141 Click, jumper wires).
 7. ⏳ **Subaru:** first test in the car, then check the duty numbers look right.
 8. ⏳ **Mini:** bench test, send the log, decode RPM and temperature.

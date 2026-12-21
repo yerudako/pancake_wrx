@@ -12,6 +12,7 @@
 #include "mini.h"
 #include "sound.h"
 #include "gforce.h"
+#include "drivelog.h"
 
 static Arduino_DataBus *bus = new Arduino_ESP32QSPI(PIN_LCD_CS, PIN_LCD_SCLK, PIN_LCD_D0, PIN_LCD_D1, PIN_LCD_D2, PIN_LCD_D3);
 static Arduino_CO5300 *gfx = new Arduino_CO5300(bus, PIN_LCD_RST, 0, LCD_W, LCD_H, 6, 0, 0, 0);
@@ -59,19 +60,18 @@ static void touchCb(lv_indev_drv_t *, lv_indev_data_t *data) {
 
 // ---------- UI ----------
 static const lv_color_t C_BG = lv_color_black();
-static const int NPAGES = 8, G_PAGE = 5, DEBUG_PAGE = 6;
-static const uint8_t pageCars[NPAGES] = {CAR_SUBARU, CAR_SUBARU, CAR_SUBARU, CAR_MINI, CAR_MINI, CAR_ALL, CAR_ALL, CAR_ALL};
+static const int NPAGES = 7, G_PAGE = 4, DEBUG_PAGE = 5;
+static const uint8_t pageCars[NPAGES] = {CAR_SUBARU, CAR_ALL, CAR_SUBARU, CAR_MINI, CAR_ALL, CAR_ALL, CAR_ALL};
 static lv_obj_t *pages[NPAGES];
 static int page = 0;
 
 static lv_obj_t *boostArc, *boostVal, *boostPeak;
-static lv_obj_t *ovBoost, *ovCoolant, *ovAfr, *ovVolts, *srcLbl;
+static lv_obj_t *ovCoolant, *ovIat, *ovAfr, *ovVolts, *srcLbl;
 static lv_obj_t *rpmArc, *rpmVal, *gearVal;
-static lv_obj_t *mnCoolant, *mnIat, *mnVolts, *mnAfr;
 static lv_obj_t *wgVal, *injVal;
 static lv_obj_t *debugLbl;
 static lv_obj_t *gDot, *gVal, *gPeak;
-static const int G_R = 160;  // pixels per 1 g
+static const int G_R = 140;  // pixels per 1 g
 
 static lv_obj_t *mkPage() {
   lv_obj_t *p = lv_obj_create(lv_scr_act());
@@ -111,8 +111,7 @@ static void setSource(DataSource *s) {
   LOG("mode -> %s", source->name());
   source->begin();
   lv_label_set_text(srcLbl, source->name());
-  lv_obj_t *vals[] = {boostVal, ovBoost, ovCoolant, ovAfr, ovVolts,
-                      wgVal, injVal, rpmVal, mnCoolant, mnIat, mnAfr, mnVolts};
+  lv_obj_t *vals[] = {boostVal, ovCoolant, ovIat, ovAfr, ovVolts, wgVal, injVal, rpmVal};
   for (lv_obj_t *v : vals) lv_label_set_text(v, "--");
   nextPage(NPAGES - 1);
 }
@@ -121,7 +120,7 @@ static void onTap(lv_event_t *) { nextPage(page); }
 
 static void onLongPress(lv_event_t *) {
   if (page == DEBUG_PAGE) LOG("===== MARK (long-press) =====");
-  else if (page == G_PAGE) gforce::zero();
+  else if (page == G_PAGE) { gforce::calibrate(); sound::beep(); }
   else peakBoost = -99;
 }
 
@@ -171,10 +170,10 @@ static void buildUi() {
   mkLabel(pages[0], &lv_font_montserrat_20, lv_color_hex(0x9a9a9a), LV_ALIGN_CENTER, 0, 60, "psi");
   boostPeak = mkLabel(pages[0], &lv_font_montserrat_20, lv_color_hex(0xffb000), LV_ALIGN_CENTER, 0, 120, "peak --");
 
-  // Page 1: overview
+  // Page 1: overview (both cars)
   pages[1] = mkPage();
-  const char *const names[] = {"BOOST psi", "COOLANT C", "AFR", "VOLTS"};
-  lv_obj_t **vals[] = {&ovBoost, &ovCoolant, &ovAfr, &ovVolts};
+  const char *const names[] = {"COOLANT C", "INTAKE C", "AFR", "VOLTS"};
+  lv_obj_t **vals[] = {&ovCoolant, &ovIat, &ovAfr, &ovVolts};
   mkGrid(pages[1], names, vals);
 
   // Page 2: wastegate + injector duty
@@ -192,16 +191,10 @@ static void buildUi() {
   mkLabel(pages[3], &lv_font_montserrat_20, lv_color_hex(0x9a9a9a), LV_ALIGN_CENTER, 0, 60, "gear");
   gearVal = mkLabel(pages[3], &lv_font_montserrat_28, lv_color_hex(0xffb000), LV_ALIGN_CENTER, 0, 110, "-");
 
-  // Page 4: Mini overview
+  // Page 4: G-force (all modes)
   pages[4] = mkPage();
-  const char *const mnNames[] = {"COOLANT C", "INTAKE C", "AFR", "VOLTS"};
-  lv_obj_t **mnVals[] = {&mnCoolant, &mnIat, &mnAfr, &mnVolts};
-  mkGrid(pages[4], mnNames, mnVals);
-
-  // Page 5: G-force (all modes)
-  pages[5] = mkPage();
   for (int r : {G_R / 2, G_R}) {
-    lv_obj_t *c = lv_obj_create(pages[5]);
+    lv_obj_t *c = lv_obj_create(pages[4]);
     lv_obj_remove_style_all(c);
     lv_obj_set_size(c, 2 * r, 2 * r);
     lv_obj_center(c);
@@ -211,7 +204,7 @@ static void buildUi() {
     lv_obj_add_flag(c, LV_OBJ_FLAG_EVENT_BUBBLE);
   }
   for (int v = 0; v < 2; v++) {
-    lv_obj_t *l = lv_obj_create(pages[5]);
+    lv_obj_t *l = lv_obj_create(pages[4]);
     lv_obj_remove_style_all(l);
     lv_obj_set_size(l, v ? 2 : 2 * G_R, v ? 2 * G_R : 2);
     lv_obj_center(l);
@@ -219,10 +212,10 @@ static void buildUi() {
     lv_obj_set_style_bg_color(l, lv_color_hex(0x303030), 0);
     lv_obj_add_flag(l, LV_OBJ_FLAG_EVENT_BUBBLE);
   }
-  mkLabel(pages[5], &lv_font_montserrat_20, lv_color_hex(0x9a9a9a), LV_ALIGN_CENTER, 0, -195, "G-FORCE");
-  gVal = mkLabel(pages[5], &lv_font_montserrat_28, lv_color_white(), LV_ALIGN_CENTER, -50, 195, "0.00");
-  gPeak = mkLabel(pages[5], &lv_font_montserrat_20, lv_color_hex(0xffb000), LV_ALIGN_CENTER, 55, 197, "pk 0.00");
-  gDot = lv_obj_create(pages[5]);
+  mkLabel(pages[4], &lv_font_montserrat_20, lv_color_hex(0x9a9a9a), LV_ALIGN_CENTER, 0, -195, "G-FORCE");
+  gVal = mkLabel(pages[4], &lv_font_montserrat_28, lv_color_white(), LV_ALIGN_CENTER, -50, 168, "0.00");
+  gPeak = mkLabel(pages[4], &lv_font_montserrat_20, lv_color_hex(0xffb000), LV_ALIGN_CENTER, 55, 170, "pk 0.00");
+  gDot = lv_obj_create(pages[4]);
   lv_obj_remove_style_all(gDot);
   lv_obj_set_size(gDot, 30, 30);
   lv_obj_set_style_radius(gDot, LV_RADIUS_CIRCLE, 0);
@@ -231,10 +224,10 @@ static void buildUi() {
   lv_obj_add_flag(gDot, LV_OBJ_FLAG_EVENT_BUBBLE);
   lv_obj_center(gDot);
 
-  // Page 6: debug log tail (all modes)
-  pages[6] = mkPage();
-  mkLabel(pages[6], &lv_font_montserrat_14, lv_color_hex(0x00a0ff), LV_ALIGN_TOP_MID, 0, 40, "DEBUG  (hold = mark)");
-  debugLbl = lv_label_create(pages[6]);
+  // Page 5: debug log tail (all modes)
+  pages[5] = mkPage();
+  mkLabel(pages[5], &lv_font_montserrat_14, lv_color_hex(0x00a0ff), LV_ALIGN_TOP_MID, 0, 40, "DEBUG  (hold = mark)");
+  debugLbl = lv_label_create(pages[5]);
   lv_obj_set_width(debugLbl, 360);
   lv_label_set_long_mode(debugLbl, LV_LABEL_LONG_CLIP);
   lv_obj_set_style_text_font(debugLbl, &lv_font_montserrat_14, 0);
@@ -242,11 +235,11 @@ static void buildUi() {
   lv_obj_align(debugLbl, LV_ALIGN_TOP_MID, 0, 70);
   lv_label_set_text(debugLbl, "");
 
-  // Page 7: choose mode (saved, then restart)
-  pages[7] = mkPage();
-  mkLabel(pages[7], &lv_font_montserrat_20, lv_color_hex(0x9a9a9a), LV_ALIGN_TOP_MID, 0, 50, "MODE");
+  // Page 6: choose mode (saved, then restart)
+  pages[6] = mkPage();
+  mkLabel(pages[6], &lv_font_montserrat_20, lv_color_hex(0x9a9a9a), LV_ALIGN_TOP_MID, 0, 50, "MODE");
   for (int i = 0; i < 3; i++) {
-    lv_obj_t *b = lv_btn_create(pages[7]);
+    lv_obj_t *b = lv_btn_create(pages[6]);
     lv_obj_set_size(b, 240, 80);
     lv_obj_align(b, LV_ALIGN_CENTER, 0, (i - 1) * 100);
     lv_obj_set_style_radius(b, 40, 0);
@@ -286,9 +279,11 @@ static void updateUi() {
   lv_label_set_text_fmt(boostPeak, "peak %.1f", peakBoost);
 
 
-  setColored(ovBoost, "%.1f", m.boostPsi, m.boostPsi > 18, m.boostPsi > 21);
-  setColored(ovCoolant, "%.0f", m.coolantC, m.coolantC < 70 || m.coolantC > 100, m.coolantC > 108);
-  setColored(ovAfr, "%.1f", m.afr, m.boostPsi > 5 && m.afr > 11.8f, m.boostPsi > 5 && m.afr > 12.5f);
+  bool wrx = source->cars() & CAR_SUBARU;
+  setColored(ovCoolant, "%.0f", m.coolantC, m.coolantC < (wrx ? 70 : 60) || m.coolantC > 100, m.coolantC > 108);
+  setColored(ovIat, "%.0f", m.iatC, m.iatC > 50, m.iatC > 65);
+  if (wrx) setColored(ovAfr, "%.1f", m.afr, m.boostPsi > 5 && m.afr > 11.8f, m.boostPsi > 5 && m.afr > 12.5f);
+  else setColored(ovAfr, "%.1f", m.afr, m.afr > 15.5f, m.afr > 16.5f);
   setColored(ovVolts, "%.1f", m.volts, m.volts < 13.0f || m.volts > 14.8f, m.volts < 12.0f);
 
   setColored(wgVal, "%.0f", m.wgdc, m.wgdc > 90, false);
@@ -299,15 +294,12 @@ static void updateUi() {
   lv_obj_set_style_arc_color(rpmArc, m.rpm > 12500 ? lv_color_hex(0xff3030) : m.rpm > 10000 ? lv_color_hex(0xffb000) : lv_color_hex(0x00a0ff), LV_PART_INDICATOR);
   setColored(rpmVal, "%.0f", m.rpm, m.rpm > 10000, m.rpm > 12500);
   if (m.gear > 0) lv_label_set_text_fmt(gearVal, "%d", m.gear); else lv_label_set_text(gearVal, m.gear ? "-" : "N");
-  setColored(mnCoolant, "%.0f", m.coolantC, m.coolantC < 60 || m.coolantC > 100, m.coolantC > 108);
-  setColored(mnIat, "%.0f", m.iatC, m.iatC > 50, m.iatC > 65);
-  setColored(mnAfr, "%.1f", m.afr, m.afr > 15.5f, m.afr > 16.5f);
-  setColored(mnVolts, "%.1f", m.volts, m.volts < 13.0f || m.volts > 14.8f, m.volts < 12.0f);
 }
 
 void setup() {
   Serial.begin(115200);
   dlog::begin();
+  drive::begin();
   Wire.begin(PIN_I2C_SDA, PIN_I2C_SCL);
 
   if (!gfx->begin()) Serial.println("display init failed");
@@ -353,7 +345,6 @@ void setup() {
   LOG("boot mode %s", modeNames[mode]);
 
   gforce::begin();
-  gforce::zero();
   sound::begin();
   sound::beep();
   buildUi();
@@ -372,6 +363,8 @@ void loop() {
     else if (serialCmd == "clear") dlog::clear();
     else if (serialCmd == "mini") r1::forced = true;
     else if (serialCmd == "beep") sound::beep();
+    else if (serialCmd == "drive") drive::dump(Serial);
+    else if (serialCmd == "driveclear") drive::clear();
     serialCmd = "";
   }
   static uint32_t lastMiniCheck = 0;
@@ -394,6 +387,12 @@ void loop() {
     gforce::poll();
     if (page == G_PAGE) updateG();
   }
+  static uint32_t lastRec = 0;
+  if (source != &sim && m.valid && millis() - lastRec >= 200) {
+    lastRec = millis();
+    drive::add(source->name(), m);
+  }
+  drive::tick();
   if (page == DEBUG_PAGE && debugVer != dlog::version) {
     debugVer = dlog::version;
     lv_label_set_text(debugLbl, dlog::tail().c_str());
