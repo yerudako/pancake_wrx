@@ -35,9 +35,9 @@ class ServerCb : public BLEServerCallbacks {
 };
 class RxCb : public BLECharacteristicCallbacks {
   void onWrite(BLECharacteristic *c) override {
-    if (!active() || !connected || !commands) return;
+    if (!active() || !connected || resetSession || !commands) return;
     auto value = c->getValue();
-    if (!value.length() || value.length() >= sizeof(Command::text)) return;
+    if (!value.length() || value.length() >= 32) return;
     Command cmd{};
     memcpy(cmd.text, value.c_str(), value.length());
     xQueueSend(commands, &cmd, 0);
@@ -64,8 +64,8 @@ static void begin() {
   BLEDevice::getAdvertising()->setScanResponse(true);
 }
 static void enable() {
-  deadline = millis() + 300000;
-  LOG("BLE diagnostics enabled for 5 minutes");
+  deadline = millis() + 1800000;
+  LOG("BLE diagnostics enabled for 30 minutes");
 }
 static void queueText(const String &s) { pending = s; offset = 0; }
 static void command(const char *raw, const char *mode) {
@@ -100,7 +100,7 @@ static void tick(const char *mode) {
   if (!cccd->getNotifications()) return;
   Command cmd;
   if (xQueueReceive(commands, &cmd, 0) == pdTRUE) command(cmd.text, mode);
-  if (millis() - lastSend < 30) return;
+  if (millis() - lastSend < 10) return;
   lastSend = millis();
   if (offset >= pending.length()) {
     pending = ""; offset = 0;
