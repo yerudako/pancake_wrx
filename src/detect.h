@@ -21,7 +21,6 @@ class ObdScanCb : public BLEAdvertisedDeviceCallbacks {
 };
 
 static void scanTask(void *) {
-  BLEDevice::init("wrx-gauge");
   BLEScan *scan = BLEDevice::getScan();
   scan->setAdvertisedDeviceCallbacks(new ObdScanCb());
   scan->setActiveScan(true);
