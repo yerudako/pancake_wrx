@@ -97,14 +97,14 @@ The gauge has an 8-pin header (3 spare pins plus a serial pair) that takes plug-
 - **Transceiver** (transmitter + receiver): a small translator chip. The gauge speaks 3.3 V on two separate wires (send and receive); the K-line is 12 V on one shared wire. The [L9637D](https://www.st.com/resource/en/datasheet/l9637.pdf) converts in both directions so neither side gets hurt.
 - **Pigtail:** a short cable with the right plug on one end and loose wires on the other. It plugs into the bike's socket, so we never cut the original wiring.
 
-### Where is the diagnostic plug in an engine swap?
+### The engine on its own: what we can read
 
-The plug belongs to the **wiring loom**, not the bike. Whoever put the R1 engine into the Mini (a person or shop, not Mini or Yamaha) had to choose a computer to run it, one of two setups:
+The engine is out of the bike and not in the Mini yet. A bare engine can't report anything: the numbers come from the **ECU** (the engine's computer), and the ECU talks through the bike's **wiring loom**. So the question is what came with the engine:
 
-- **Stock Yamaha ECU:** they usually moved the R1's loom over with the engine and trim it. The diagnostic plug may still be there: a small capped 3–4 wire plug that connects to nothing. If it was cut off, we can tap the K-line wire right at the ECU's connector, using the [wiring diagram](https://www.manualslib.com/manual/1080239/Yamaha-2009-Yzf-R1-Y.html).
-- **Aftermarket ECU** (e.g. ECUMaster, Emerald, MBE, Omex): there's no Yamaha plug at all. These ECUs usually output data on CAN or serial, which is easier for us.
+- **Engine + ECU + loom:** we can talk to it on the bench. Power the ECU from a 12 V battery and connect to the diagnostic plug on the loom (a small capped 3–4 wire plug that connects to nothing), or tap the K-line wire at the ECU's connector using the [wiring diagram](https://www.manualslib.com/manual/1080239/Yamaha-2009-Yzf-R1-Y.html). With the engine not running we'd see things like temperature, throttle position and battery voltage; RPM needs it running.
+- **Engine only (no ECU):** there's nothing to talk to yet. Whoever installs it in the Mini will pick a computer: the R1's stock ECU (then use the plug above) or an aftermarket ECU (e.g. ECUMaster, Emerald, MBE, Omex), which usually sends data over CAN or serial, which is easier for us.
 
-To find out, locate the ECU. In a Mini it's usually under the dash, in the passenger footwell or in the boot (trunk). A stock 2009 R1 ECU is a flat black box about the size of a paperback, made by **Denso**, with a blue-and-white sticker reading **14B-8591A-xx** and two black plugs (one large, one small) on one edge ([photos, pages 1–2](https://ecutools.vn/wp-content/uploads/2024/10/ECUTools-Vietnam-Pinout-Dimsport-Bench-Mode-Denso-14B-8591A-XX-MICRO-2-Yamaha.pdf)). Photograph the sticker, both plugs with their wires, and any loose capped plug in the wiring nearby. An aftermarket one has the maker's name printed on it.
+**What to check now:** see whether the ECU and loom are with the engine. A stock 2009 R1 ECU is a flat black box about the size of a paperback, made by **Denso**, with a blue-and-white sticker reading **14B-8591A-xx** and two black plugs (one large, one small) on one edge ([photos, pages 1–2](https://ecutools.vn/wp-content/uploads/2024/10/ECUTools-Vietnam-Pinout-Dimsport-Bench-Mode-Denso-14B-8591A-XX-MICRO-2-Yamaha.pdf)). If you have it, photograph the sticker, both plugs, and any loose capped plug in the loom.
 ### Shopping list
 
 | Item | Why | Approx. |
