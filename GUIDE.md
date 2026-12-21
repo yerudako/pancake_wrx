@@ -103,7 +103,7 @@ This assumes the engine still has its **ECU** (a flat black Denso box, sticker *
 
 **Wire colours in the picture:** red = 3.3 V, black = ground, blue/amber = data, orange = 12 V, purple = K-line.
 
-1. **Set the Click to 3.3 V.** Move its **VCC SEL** jumper to **3V3**. Now its signals are safe for Pancake, so **no resistors are needed**.
+1. **Check the Click is on 3.3 V.** Find the tiny part labelled **VCC SEL** (JP1) on the Click. It should sit on the **3V3** side, which is how it ships. Then its signals are safe for Pancake, so **no resistors are needed**. If it's on **5V**, don't wire it up yet: moving it takes a soldering iron (or a grown-up with one).
 2. **Jumper wires from Pancake's 8-pin header to the Click.** The header is the black strip on the back. Each hole has its name printed next to it:
 
    ![Back of Pancake: IO18 at the top goes to Click TX, IO17 to Click RX, 3V3 to Click 3V3, GND to Click GND and battery minus](docs/pancake-header.jpg)
