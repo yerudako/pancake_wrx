@@ -105,6 +105,13 @@ The engine is out of the bike and not in the Mini yet. A bare engine can't repor
 - **Engine only (no ECU):** there's nothing to talk to yet. Whoever installs it in the Mini will pick a computer: the R1's stock ECU (then use the plug above) or an aftermarket ECU (e.g. ECUMaster, Emerald, MBE, Omex), which usually sends data over CAN or serial, which is easier for us.
 
 **What to check now:** see whether the ECU and loom are with the engine. A stock 2009 R1 ECU is a flat black box about the size of a paperback, made by **Denso**, with a blue-and-white sticker reading **14B-8591A-xx** and two black plugs (one large, one small) on one edge ([photos, pages 1–2](https://ecutools.vn/wp-content/uploads/2024/10/ECUTools-Vietnam-Pinout-Dimsport-Bench-Mode-Denso-14B-8591A-XX-MICRO-2-Yamaha.pdf)). If you have it, photograph the sticker, both plugs, and any loose capped plug in the loom.
+**How to check (about 10 minutes):**
+
+1. **Look at the top of the engine.** If plugs are still clipped onto the ignition coils and fuel injectors, follow those wires. If they lead into one thick, taped bundle, that's the loom.
+2. **Follow the bundle to its end.** If the stock ECU is still attached, it ends at the flat black Denso box.
+3. **If the engine is bare,** with no wires on the coils or injectors, the loom and ECU were removed. Check the boxes and bags of parts that came with it.
+4. **Ask whoever gave you the engine:** "Did the ECU, the main wiring harness, and the key and immobilizer unit come with it?" Many R1s have an immobilizer (a ring around the ignition switch). Without the matching key and immobilizer, a stock ECU may not start the engine.
+5. **Photograph what you find,** even if you're not sure what it is.
 ### Shopping list
 
 | Item | Why | Approx. |
