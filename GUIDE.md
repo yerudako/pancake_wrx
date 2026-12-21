@@ -240,3 +240,15 @@ A stamp-sized adapter that **translates between Pancake and the engine's K-line 
 - **How it works:** Pancake sends 3.3 V pulses on TX and the chip copies them onto the 12 V K-line. When the ECU answers, the chip turns its 12 V pulses back into 3.3 V on RX. Send and receive share one wire, so Pancake hears its own message echoed back; the code expects that.
 - **The name:** **MikroE** is the company and "Click" is their range of add-on boards. **ISO 9141** is the official name of the K-line standard.
 - The Subaru doesn't need it: the OBDLink does that job there.
+
+### Isn't the Click just dropping the voltage?
+
+Mostly, but it works **both ways** and does more than two resistors could:
+
+1. **Sending:** Pancake can only make a weak 3.3 V signal. The chip has a strong switch that pulls the 12 V K-line down to 0 V whenever Pancake sends a "0".
+2. **Receiving:** it turns the ECU's 12 V pulses into safe 3.3 V for Pancake.
+3. **One wire:** Pancake has separate send and receive pins; the K-line is a single wire. The chip joins them.
+4. **Clean reading:** it judges "high" and "low" against the real battery voltage, so 11 V or 14 V both work and small electrical noise is ignored.
+5. **Protection:** it survives the voltage spikes, shorts and heat that cars produce, so Pancake doesn't get hit.
+
+A simple voltage divider (two resistors) could only do number 2.
