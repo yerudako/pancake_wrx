@@ -267,17 +267,6 @@ The R1 ECU may speak two languages, and Pancake tries both:
 Even when the wire and message format are standard, **what the numbers mean is Yamaha's secret**. With OBD-II, "RPM" is a fixed public code every scanner knows; on the R1 we have to work out which byte is RPM or temperature from the bench-test log.
 
 
-## Phone diagnostics (BLE)
+## Phone diagnostics (Wi-Fi)
 
-On the DEBUG page, long-press to mark the log and enable Pancake BLE diagnostics for 30 minutes. In nRF Connect for Mobile on iOS, scan for Pancake, connect, and subscribe to notifications on Nordic UART TX (6e400003-b5a3-f393-e0a9-e50e24dcca9e). Write one UTF-8 command per write to RX (6e400002-b5a3-f393-e0a9-e50e24dcca9e). No newline is required.
-
-- `tail`: last 14 debug lines.
-- `live`: new debug lines, with a gap marker if the ring overruns.
-- `stop`: cancel live or historical export.
-- `log`: historical debug text.
-- `drive`: historical CSV.
-- `status`: source, uptime and free heap.
-
-USB commands remain unchanged. BLE is read-only; no ECU commands or log deletion. The physical activation window limits exposure but is not authentication or encryption: nearby phones can connect during that window. Use in a private location. Exports are best effort, not a reliable file transfer protocol: notification loss, rotation or deletion during export can cause missing data. A missing END marker means the transfer did not finish. Default 20-byte packets are deliberately conservative; large exports can take many minutes. Keep the phone connected and app foregrounded. Reconnect and retry after interruption.
-
-Hardware validation required: build with PlatformIO, test SIM and MINI, then verify Subaru OBD polling while connected and exporting; test timeout, reconnect, and compare exported data against USB. Do not rely on BLE diagnostics while driving until bench testing passes.
+Long-press DEBUG while parked. The screen displays a temporary Pancake-XXXX Wi-Fi network and randomly generated password. Join it in iPhone Settings, then open http://192.168.4.1 in Safari. Tap Download diagnostic report and attach the resulting text file from Files to ChatGPT. The hotspot stops after ten minutes or another DEBUG long-press. No internet connection is required; reconnect to your usual network before uploading. The report contains build date/time, source, boot/reset information, memory and filesystem usage, and retained debug logs. Check for the LOG END marker; retry incomplete downloads. The hotspot is password-protected, but HTTP is not encrypted. USB commands remain unchanged. Driving CSV is not yet exposed over HTTP. Test on the bench before using in a vehicle, particularly simultaneous OBDLink BLE and Wi-Fi operation. Logs can rotate during download; this is not an immutable snapshot.
