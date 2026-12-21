@@ -5,6 +5,7 @@
 #include <TouchDrvCSTXXX.hpp>
 #include "board.h"
 #include "data_source.h"
+#include "detect.h"
 
 static Arduino_DataBus *bus = new Arduino_ESP32QSPI(PIN_LCD_CS, PIN_LCD_SCLK, PIN_LCD_D0, PIN_LCD_D1, PIN_LCD_D2, PIN_LCD_D3);
 static Arduino_CO5300 *gfx = new Arduino_CO5300(bus, PIN_LCD_RST, 0, LCD_W, LCD_H, 6, 0, 0, 0);
@@ -12,6 +13,8 @@ static TouchDrvCST92xx touch;
 static volatile bool touchIrq = false;
 
 static SimSource sim;
+static SubaruSource subaru;
+static MiniSource mini;
 static DataSource *source = &sim;
 static Metrics m;
 static float peakBoost = -99;
@@ -44,12 +47,16 @@ static void touchCb(lv_indev_drv_t *, lv_indev_data_t *data) {
 
 // ---------- UI ----------
 static const lv_color_t C_BG = lv_color_black();
-static lv_obj_t *pages[3];
+static const int NPAGES = 5;
+static const uint8_t pageCars[NPAGES] = {CAR_SUBARU, CAR_SUBARU, CAR_SUBARU, CAR_MINI, CAR_MINI};
+static lv_obj_t *pages[NPAGES];
 static int page = 0;
 
 static lv_obj_t *boostArc, *boostVal, *boostPeak;
 static lv_obj_t *fbkcVal, *flkcVal, *iamVal;
 static lv_obj_t *ovBoost, *ovCoolant, *ovAfr, *ovVolts, *srcLbl;
+static lv_obj_t *rpmArc, *rpmVal, *gearVal;
+static lv_obj_t *mnCoolant, *mnIat, *mnVolts, *mnAfr;
 
 static lv_obj_t *mkPage() {
   lv_obj_t *p = lv_obj_create(lv_scr_act());
@@ -71,14 +78,55 @@ static lv_obj_t *mkLabel(lv_obj_t *parent, const lv_font_t *f, lv_color_t c, lv_
 }
 
 static void showPage(int i) {
-  for (int k = 0; k < 3; k++) lv_obj_add_flag(pages[k], LV_OBJ_FLAG_HIDDEN);
+  for (int k = 0; k < NPAGES; k++) lv_obj_add_flag(pages[k], LV_OBJ_FLAG_HIDDEN);
   lv_obj_clear_flag(pages[i], LV_OBJ_FLAG_HIDDEN);
   page = i;
 }
 
-static void onTap(lv_event_t *) { showPage((page + 1) % 3); }
+// Next page that the current source has data for.
+static void nextPage(int from) {
+  for (int k = 1; k <= NPAGES; k++) {
+    int i = (from + k) % NPAGES;
+    if (pageCars[i] & source->cars()) { showPage(i); return; }
+  }
+}
+
+static void setSource(DataSource *s) {
+  source = s;
+  source->begin();
+  lv_label_set_text(srcLbl, source->name());
+  lv_obj_t *vals[] = {boostVal, fbkcVal, flkcVal, iamVal, ovBoost, ovCoolant, ovAfr, ovVolts,
+                      rpmVal, mnCoolant, mnIat, mnAfr, mnVolts};
+  for (lv_obj_t *v : vals) lv_label_set_text(v, "--");
+  nextPage(NPAGES - 1);
+}
+
+static void onTap(lv_event_t *) { nextPage(page); }
 
 static void onLongPress(lv_event_t *) { peakBoost = -99; }
+
+static lv_obj_t *mkArc(lv_obj_t *parent, int lo, int hi) {
+  lv_obj_t *a = lv_arc_create(parent);
+  lv_obj_set_size(a, 440, 440);
+  lv_obj_center(a);
+  lv_arc_set_bg_angles(a, 135, 45);
+  lv_arc_set_range(a, lo, hi);
+  lv_obj_remove_style(a, nullptr, LV_PART_KNOB);
+  lv_obj_clear_flag(a, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_set_style_arc_width(a, 28, LV_PART_MAIN);
+  lv_obj_set_style_arc_width(a, 28, LV_PART_INDICATOR);
+  lv_obj_set_style_arc_color(a, lv_color_hex(0x202020), LV_PART_MAIN);
+  lv_obj_add_flag(a, LV_OBJ_FLAG_EVENT_BUBBLE);
+  return a;
+}
+
+static void mkGrid(lv_obj_t *page, const char *const names[4], lv_obj_t **vals[4]) {
+  for (int i = 0; i < 4; i++) {
+    int x = (i % 2) ? 95 : -95, y = (i / 2) ? 70 : -70;
+    mkLabel(page, &lv_font_montserrat_14, lv_color_hex(0x9a9a9a), LV_ALIGN_CENTER, x, y - 40, names[i]);
+    *vals[i] = mkLabel(page, &lv_font_montserrat_48, lv_color_white(), LV_ALIGN_CENTER, x, y + 5, "--");
+  }
+}
 
 static void buildUi() {
   lv_obj_t *scr = lv_scr_act();
@@ -88,17 +136,7 @@ static void buildUi() {
 
   // Page 0: boost
   pages[0] = mkPage();
-  boostArc = lv_arc_create(pages[0]);
-  lv_obj_set_size(boostArc, 440, 440);
-  lv_obj_center(boostArc);
-  lv_arc_set_bg_angles(boostArc, 135, 45);
-  lv_arc_set_range(boostArc, -150, 250);
-  lv_obj_remove_style(boostArc, nullptr, LV_PART_KNOB);
-  lv_obj_clear_flag(boostArc, LV_OBJ_FLAG_CLICKABLE);
-  lv_obj_set_style_arc_width(boostArc, 28, LV_PART_MAIN);
-  lv_obj_set_style_arc_width(boostArc, 28, LV_PART_INDICATOR);
-  lv_obj_set_style_arc_color(boostArc, lv_color_hex(0x202020), LV_PART_MAIN);
-  lv_obj_add_flag(boostArc, LV_OBJ_FLAG_EVENT_BUBBLE);
+  boostArc = mkArc(pages[0], -150, 250);
   mkLabel(pages[0], &lv_font_montserrat_28, lv_color_hex(0x9a9a9a), LV_ALIGN_CENTER, 0, -95, "BOOST");
   boostVal = mkLabel(pages[0], &lv_font_montserrat_48, lv_color_white(), LV_ALIGN_CENTER, 0, -15, "--");
   mkLabel(pages[0], &lv_font_montserrat_20, lv_color_hex(0x9a9a9a), LV_ALIGN_CENTER, 0, 60, "psi");
@@ -116,13 +154,23 @@ static void buildUi() {
 
   // Page 2: overview
   pages[2] = mkPage();
-  const char *names[] = {"BOOST psi", "COOLANT C", "AFR", "VOLTS"};
+  const char *const names[] = {"BOOST psi", "COOLANT C", "AFR", "VOLTS"};
   lv_obj_t **vals[] = {&ovBoost, &ovCoolant, &ovAfr, &ovVolts};
-  for (int i = 0; i < 4; i++) {
-    int x = (i % 2) ? 95 : -95, y = (i / 2) ? 70 : -70;
-    mkLabel(pages[2], &lv_font_montserrat_14, lv_color_hex(0x9a9a9a), LV_ALIGN_CENTER, x, y - 40, names[i]);
-    *vals[i] = mkLabel(pages[2], &lv_font_montserrat_48, lv_color_white(), LV_ALIGN_CENTER, x, y + 5, "--");
-  }
+  mkGrid(pages[2], names, vals);
+
+  // Page 3: Mini RPM + gear
+  pages[3] = mkPage();
+  rpmArc = mkArc(pages[3], 0, 140);
+  mkLabel(pages[3], &lv_font_montserrat_28, lv_color_hex(0x9a9a9a), LV_ALIGN_CENTER, 0, -95, "RPM");
+  rpmVal = mkLabel(pages[3], &lv_font_montserrat_48, lv_color_white(), LV_ALIGN_CENTER, 0, -15, "--");
+  mkLabel(pages[3], &lv_font_montserrat_20, lv_color_hex(0x9a9a9a), LV_ALIGN_CENTER, 0, 60, "gear");
+  gearVal = mkLabel(pages[3], &lv_font_montserrat_28, lv_color_hex(0xffb000), LV_ALIGN_CENTER, 0, 110, "-");
+
+  // Page 4: Mini overview
+  pages[4] = mkPage();
+  const char *const mnNames[] = {"COOLANT C", "INTAKE C", "AFR", "VOLTS"};
+  lv_obj_t **mnVals[] = {&mnCoolant, &mnIat, &mnAfr, &mnVolts};
+  mkGrid(pages[4], mnNames, mnVals);
 
   srcLbl = mkLabel(scr, &lv_font_montserrat_14, lv_color_hex(0x00a0ff), LV_ALIGN_BOTTOM_MID, 0, -30, "");
   showPage(0);
@@ -149,7 +197,15 @@ static void updateUi() {
   setColored(ovAfr, "%.1f", m.afr, m.boostPsi > 5 && m.afr > 11.8f, m.boostPsi > 5 && m.afr > 12.5f);
   setColored(ovVolts, "%.1f", m.volts, m.volts < 13.0f || m.volts > 14.8f, m.volts < 12.0f);
 
-  lv_label_set_text(srcLbl, source->name());
+  // R1 redline is ~13,750 rpm; shift light from 12,500.
+  lv_arc_set_value(rpmArc, (int)(m.rpm / 100));
+  lv_obj_set_style_arc_color(rpmArc, m.rpm > 12500 ? lv_color_hex(0xff3030) : m.rpm > 10000 ? lv_color_hex(0xffb000) : lv_color_hex(0x00a0ff), LV_PART_INDICATOR);
+  setColored(rpmVal, "%.0f", m.rpm, m.rpm > 10000, m.rpm > 12500);
+  if (m.gear) lv_label_set_text_fmt(gearVal, "%d", m.gear); else lv_label_set_text(gearVal, "N");
+  setColored(mnCoolant, "%.0f", m.coolantC, m.coolantC > 100, m.coolantC > 108);
+  setColored(mnIat, "%.0f", m.iatC, m.iatC > 50, m.iatC > 65);
+  setColored(mnAfr, "%.1f", m.afr, m.afr > 15.5f, m.afr > 16.5f);
+  setColored(mnVolts, "%.1f", m.volts, m.volts < 13.0f || m.volts > 14.8f, m.volts < 12.0f);
 }
 
 void setup() {
@@ -193,12 +249,18 @@ void setup() {
   lv_indev_drv_register(&indevDrv);
 
   buildUi();
-  source->begin();
+  setSource(MiniSource::detect() ? (DataSource *)&mini : &sim);
+  if (source == &sim) startDetection();
   Serial.println("wrx-gauge ready");
 }
 
 void loop() {
   static uint32_t lastUi = 0;
+  if (source == &sim && obdlinkSeen) {
+    Serial.println("OBDLink found, switching to SUBARU");
+    m = Metrics();
+    setSource(&subaru);
+  }
   source->poll(m);
   if (m.valid && millis() - lastUi > 50) {
     lastUi = millis();
