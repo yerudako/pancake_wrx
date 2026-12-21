@@ -85,7 +85,51 @@ The gauge keeps a **diary** (a log) all the time, so there's nothing to switch o
 4. **For the full story**, bring the gauge to the PC, plug it in by USB and tell me. I type `log` on its [serial port](https://en.wikipedia.org/wiki/Serial_port) to download the whole diary (and `clear` to empty it).
 
 Each power-up starts with `=== boot N ===`, and every line starts with seconds since power-up. The diary holds about 1 MB; old entries roll off.
-## 9. Progress
+## 9. Mini / R1: shopping and setup
+
+The 2009 R1 ECU talks on one wire called the [K-line](https://en.wikipedia.org/wiki/On-board_diagnostics#OBD-II_signal_protocols), but Yamaha's "language" on it isn't public. So we plan for two ways in: **ask the ECU** (best) or **read the sensors directly** (backup that always works).
+
+The gauge has an 8-pin header (3 spare pins plus a serial pair) that takes plug-in [jumper wires](https://en.wikipedia.org/wiki/Jump_wire). **No soldering on the gauge.**
+
+### Shopping list
+
+| Item | Why | Approx. |
+|---|---|---|
+| L9637D K-line module, **pre-soldered pins** | Translates the ECU's 12 V wire to the gauge | $5–10 |
+| Mating plug for the R1 diagnostic connector | Plug in without cutting wires (photo first!) | $5–15 |
+| "0–25 V voltage sensor" modules | Battery volts, safely scaled down | $5 / 5 pcs |
+| Mini breadboard + 10 kΩ / 20 kΩ resistors + jumper-wire kit | Scale 5 V signals down to 3.3 V | $10 |
+| 12 V → USB-C hardwire kit with inline fuse (2–3 A) | Powers the gauge with the ignition | $10–15 |
+| Wire (20 AWG), Wago 221 lever connectors, heat shrink | Solderless car wiring | $15 |
+| Optional: wideband O2 kit with 0–5 V output ([14Point7 Spartan 3](https://www.14point7.com/products/spartan-3-lite), [AEM 30-0300](https://www.aemelectronics.com/products/wideband-controllers-and-gauges/wideband-uego-air-fuel-ratio-sensor-controller-gauges/x-series-uego-afr-gauge)) | Real AFR | $170–230 |
+| If it's an **aftermarket ECU with CAN**: SN65HVD230 CAN module | Replaces the K-line module; much easier | $5 |
+
+The same items as a list:
+- L9637D K-line module (pre-soldered).
+- Mating plug for the R1 diagnostic connector.
+- 0–25 V voltage sensor modules.
+- Mini breadboard, 10 kΩ and 20 kΩ resistors, jumper wires.
+- 12 V → USB-C hardwire kit with inline fuse.
+- 20 AWG wire, Wago 221 connectors, heat shrink.
+- Optional wideband O2 kit with 0–5 V output.
+- Aftermarket ECU only: SN65HVD230 CAN module instead of the L9637D.
+
+### Do I need to solder?
+
+- **Gauge:** no. Jumper wires plug onto its header.
+- **Modules:** no, if you buy versions with pins already soldered. Otherwise it's 4–6 easy joints.
+- **Car wiring:** no. Use Wago lever connectors or crimp terminals.
+- **Wideband:** its sensor needs a threaded bung **welded** into the exhaust. Any exhaust shop does this in minutes.
+
+### Setup steps
+
+1. **Photos first:** the ECU label (part number), the diagnostic connector, and whether the ECU is stock R1 or aftermarket.
+2. **Bench test:** wire the K-line module to the gauge on a table; I write the R1 code.
+3. **In the car:** plug into the diagnostic connector, ignition on, check the DEBUG page (section 8).
+4. **Power:** fuse-tap an ignition-switched 12 V wire to the USB-C kit.
+5. **Backup if the ECU won't talk:** read the tach wire (RPM), battery volts and wideband AFR directly.
+6. **Later:** wideband sensor in the exhaust, connected to a spare pin.
+## 10. Progress
 
 1. ✅ Got the PC to see the board. The first USB cable was charge-only, with no data wires inside.
 2. ✅ Picked and ordered the OBDLink CX dongle.
@@ -96,7 +140,7 @@ Each power-up starts with `=== boot N ===`, and every line starts with seconds s
 7. ⏳ Mini: K-line chip + R1 protocol, optional wideband AFR sensor.
 8. ⏳ In the car: power it from a USB car charger and mount it where you can see it.
 
-## 10. Safety notes
+## 11. Safety notes
 
 - We only **read** data and never write to the ECU, so this can't change how the car runs.
 - Glance, don't stare. Mount it near your line of sight and don't fiddle with it while driving.
