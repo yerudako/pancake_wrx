@@ -8,6 +8,7 @@
 #include "detect.h"
 #include "log.h"
 #include "subaru.h"
+#include "mini.h"
 
 static Arduino_DataBus *bus = new Arduino_ESP32QSPI(PIN_LCD_CS, PIN_LCD_SCLK, PIN_LCD_D0, PIN_LCD_D1, PIN_LCD_D2, PIN_LCD_D3);
 static Arduino_CO5300 *gfx = new Arduino_CO5300(bus, PIN_LCD_RST, 0, LCD_W, LCD_H, 6, 0, 0, 0);
@@ -221,7 +222,7 @@ static void updateUi() {
   lv_arc_set_value(rpmArc, isnan(m.rpm) ? 0 : (int)(m.rpm / 100));
   lv_obj_set_style_arc_color(rpmArc, m.rpm > 12500 ? lv_color_hex(0xff3030) : m.rpm > 10000 ? lv_color_hex(0xffb000) : lv_color_hex(0x00a0ff), LV_PART_INDICATOR);
   setColored(rpmVal, "%.0f", m.rpm, m.rpm > 10000, m.rpm > 12500);
-  if (m.gear) lv_label_set_text_fmt(gearVal, "%d", m.gear); else lv_label_set_text(gearVal, "N");
+  if (m.gear > 0) lv_label_set_text_fmt(gearVal, "%d", m.gear); else lv_label_set_text(gearVal, m.gear ? "-" : "N");
   setColored(mnCoolant, "%.0f", m.coolantC, m.coolantC > 100, m.coolantC > 108);
   setColored(mnIat, "%.0f", m.iatC, m.iatC > 50, m.iatC > 65);
   setColored(mnAfr, "%.1f", m.afr, m.afr > 15.5f, m.afr > 16.5f);
@@ -283,7 +284,13 @@ void loop() {
     if (c != '\n' && c != '\r') { serialCmd += c; continue; }
     if (serialCmd == "log") dlog::dump(Serial);
     else if (serialCmd == "clear") dlog::clear();
+    else if (serialCmd == "mini") r1::forced = true;
     serialCmd = "";
+  }
+  static uint32_t lastMiniCheck = 0;
+  if (source == &sim && millis() - lastMiniCheck > 2000) {
+    lastMiniCheck = millis();
+    if (MiniSource::detect()) { m = Metrics(); setSource(&mini); }
   }
   if (source == &sim && obdlinkSeen) {
     m = Metrics();

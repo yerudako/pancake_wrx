@@ -13,3 +13,8 @@
 #define PIN_I2C_SCL  14
 #define PIN_TP_INT   11
 #define PIN_TP_RST   40
+
+// 8-pin header (H2): 1 VBUS 5V, 2 GND, 3 3V3, 4 GPIO44, 5 GPIO43, 6 GPIO17, 7 GPIO18, 8 GPIO16
+#define PIN_K_TX     17  // to L9637D TX
+#define PIN_K_RX     18  // from L9637D RX (via 10k/20k divider)
+#define PIN_VSENSE   16  // 0-25 V voltage sensor output

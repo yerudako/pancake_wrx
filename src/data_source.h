@@ -11,7 +11,7 @@ struct Metrics {
   float volts = 0;
   float rpm = 0;
   float iatC = 0;
-  int gear = 0;            // 0 = neutral
+  int gear = 0;            // 0 = neutral, -1 = unknown
   bool valid = false;
 };
 
@@ -25,15 +25,6 @@ class DataSource {
   virtual const char *name() const = 0;
   virtual uint8_t cars() const = 0;
   virtual bool poll(Metrics &m) = 0;  // true when m was updated
-};
-
-// Placeholder until the K-line interface for the R1 ECU is wired.
-class MiniSource : public DataSource {
- public:
-  const char *name() const override { return "MINI"; }
-  uint8_t cars() const override { return CAR_MINI; }
-  static bool detect() { return false; }
-  bool poll(Metrics &) override { return false; }
 };
 
 class SimSource : public DataSource {

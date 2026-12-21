@@ -64,7 +64,7 @@ There's no button. The gauge **figures out which car it's in by itself**, like a
 
 1. It starts in **SIM** (fake numbers) and shows every page.
 2. Every 15 s it scans Bluetooth for 5 s. If it sees a device named **OBDLink**, it switches to **SUBARU**: Boost, Knock and Overview pages.
-3. **MINI** will switch on when the gauge hears the R1 ECU on its [K-line](https://en.wikipedia.org/wiki/On-board_diagnostics#OBD-II_signal_protocols) wire (needs a small [L9637D](https://www.st.com/en/automotive-analog-and-power/l9637.html) chip). Pages: RPM + gear (amber above 10,000, red "shift" above 12,500) and Coolant / Intake / AFR / Volts.
+3. **MINI** switches on when the gauge's voltage sensor sees 12 V (checked every 2 s), or when you type `mini` over USB. It then talks to the R1 ECU on its [K-line](https://en.wikipedia.org/wiki/On-board_diagnostics#OBD-II_signal_protocols) wire through a small [L9637D](https://www.st.com/en/automotive-analog-and-power/l9637.html) chip. Pages: RPM + gear (amber above 10,000, red "shift" above 12,500) and Coolant / Intake / AFR / Volts.
 
 The Subaru code is **written but untested**: we'll try it the first time the dongle is in the car. Knock values (FBKC/FLKC/IAM) also need your ECU's **ROM ID**, which the gauge reads and writes to its log; I then look up the memory addresses. The Mini source is still a placeholder showing `--`.
 
@@ -126,8 +126,31 @@ This assumes the ECU and loom are still attached. We only power up the **ECU**; 
 1. **Find the loom's battery leads:** a thick red (+) and a black (−) wire with ring terminals, near the starter relay and fuse box. Check the fuses are in. Connect black to battery −, then red through the 10 A fuse to battery +.
 2. **Turn the "key" on.** If the ignition switch is still on the loom, turn it on. If it was cut off, join its two power wires using the [wiring diagram](https://www.manualslib.com/manual/1080239/Yamaha-2009-Yzf-R1-Y.html) (on Yamahas usually red to brown). Check with the multimeter that the ECU's plug now gets about 12 V.
 3. **Don't press the starter.** The engine has no oil, coolant, fuel or exhaust connected. A relay click when the key turns on is normal.
-4. **Hook up the gauge:** power the gauge from the laptop's USB. Connect the battery − to the gauge's GND so they share a ground. Connect the L9637D: **K** to the diagnostic plug's K-line wire, **VBAT** to switched 12 V, and **TX/RX** to the gauge's serial pins (RX through the 10 kΩ / 20 kΩ divider, because the module puts out 5 V and the gauge only takes 3.3 V).
-5. **Test:** the gauge tries to talk to the ECU and writes what happens to its log (section 8). Type log and send me the output.
+4. **Hook up the gauge** (power it from the laptop's USB). The gauge has an 8-pin header; jumper wires plug straight on:
+
+   | Gauge header pin | Goes to |
+   |---|---|
+   | 1 (5 V) | L9637D **VCC** |
+   | 2 (GND) | L9637D **GND**, battery −, voltage sensor − |
+   | 6 (GPIO17) | L9637D **TX** |
+   | 7 (GPIO18) | L9637D **RX**, through the divider (10 kΩ from RX to pin 7, 20 kΩ from pin 7 to GND) |
+   | 8 (GPIO16) | Voltage sensor **S** (its + to switched 12 V) |
+
+   Also: L9637D **K** to the diagnostic plug's K-line wire, L9637D **VBAT** to switched 12 V.
+
+   The same wiring as a list:
+   - Pin 1 (5 V) → L9637D VCC.
+   - Pin 2 (GND) → L9637D GND, battery −, voltage sensor −.
+   - Pin 6 → L9637D TX.
+   - Pin 7 → L9637D RX through the 10 kΩ / 20 kΩ divider (the module puts out 5 V; the gauge only takes 3.3 V).
+   - Pin 8 → voltage sensor S; sensor + → switched 12 V.
+   - L9637D K → K-line wire; L9637D VBAT → switched 12 V.
+5. **Test:** when the voltage sensor sees more than 9 V the gauge switches to **MINI** by itself (or type `mini` over USB serial to force it). It then tries two "languages" in turn and writes every reply to its log as hex bytes:
+   - Yamaha's dashboard protocol (16064 baud): lines like `dash 01 -> ...`.
+   - KWP2000, the standard diagnostic protocol (10400 baud): lines like `kwp 12 start -> ...` and `kwp 21 05 -> ...`.
+   - If neither answers you'll see `no reply` every few seconds: check the K-line wire, the 12 V and the shared ground.
+
+   Type `log` and send me the output. Yamaha doesn't publish which bytes mean RPM or temperature, so I'll decode them from your log and update the code.
 
 The immobilizer only stops the engine from running; the ECU should still answer diagnostic questions with the key on. With the engine off we can read temperature, throttle position and battery voltage; RPM needs it running.
 ### Shopping list
@@ -163,7 +186,7 @@ The same items as a list:
 ### Setup steps
 
 1. **Photos first:** the ECU label (part number), the diagnostic connector, and whether the ECU is stock R1 or aftermarket.
-2. **Bench test:** follow the bench-test steps above with the engine on its stand; I write the R1 code.
+2. **Bench test:** follow the bench-test steps above with the engine on its stand. The R1 code is ready and logs what the ECU says.
 3. **In the car:** plug into the diagnostic connector, ignition on, check the DEBUG page (section 8).
 4. **Power:** fuse-tap an ignition-switched 12 V wire to the USB-C kit.
 5. **Backup if the ECU won't talk:** read the tach wire (RPM), battery volts and wideband AFR directly.
@@ -176,8 +199,9 @@ The same items as a list:
 4. ✅ Auto-detect modes (SIM → SUBARU when the OBDLink is seen) and Mini pages.
 5. ✅ Subaru code written (Bluetooth, OBD-II, SSM) and an always-on debug diary.
 6. ⏳ When the dongle arrives: first test in the car, then fill in knock addresses from the ROM ID.
-7. ⏳ Mini: K-line chip + R1 protocol, optional wideband AFR sensor.
-8. ⏳ In the car: power it from a USB car charger and mount it where you can see it.
+7. ✅ Mini code: K-line probe (Yamaha dash protocol, then KWP2000), battery volts, `mini` command.
+8. ⏳ Mini bench test: send me the log so I can decode RPM and temperature; optional wideband AFR sensor.
+9. ⏳ In the car: power it from a USB car charger and mount it where you can see it.
 
 ## 11. Safety notes
 
