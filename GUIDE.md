@@ -252,3 +252,16 @@ Mostly, but it works **both ways** and does more than two resistors could:
 5. **Protection:** it survives the voltage spikes, shorts and heat that cars produce, so Pancake doesn't get hit.
 
 A simple voltage divider (two resistors) could only do number 2.
+
+### What's Denso?
+
+**Denso** is a big Japanese car-parts company (a sister of Toyota). It built the R1's **ECU** (engine computer); Yamaha put its own software on it. On the R1 it's a flat black metal box under the seat or tail with a **DENSO** sticker and a part number starting **14B-8591A** ("14B" = 2009-2014 R1). That's the box the K-line wire comes from.
+
+### What is "Yamaha's own language"?
+
+The R1 ECU may speak two languages, and Pancake tries both:
+
+1. **Yamaha dash language:** Yamaha's private, unpublished protocol between the ECU and the dashboard (hobbyists figured it out by listening). It runs at about 16,064 bits/s; Pancake sends one byte (`01`) and gets a short ~5-byte answer.
+2. **KWP2000 (Keyword Protocol 2000):** a public standard used by dealer tools. It runs at 10,400 bits/s, starts with a "wake-up" pulse and a "start talking" message, then asks for numbered data.
+
+Even when the wire and message format are standard, **what the numbers mean is Yamaha's secret**. With OBD-II, "RPM" is a fixed public code every scanner knows; on the R1 we have to work out which byte is RPM or temperature from the bench-test log.
