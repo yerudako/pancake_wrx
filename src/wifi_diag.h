@@ -1,0 +1,94 @@
+#pragma once
+#include <WiFi.h>
+#include <WebServer.h>
+#include <esp_system.h>
+#include <atomic>
+#include "log.h"
+
+// HTTP runs in its own low-priority task. Only debug files are exported;
+// no remote commands, deletion, or access to arbitrary filesystem paths.
+namespace diag {
+static std::atomic<bool> running{false}, stopRequested{false};
+static std::atomic<const char *> sourceName{"SIM"};
+static char password[13] = {};
+static char ssid[32] = {};
+static WebServer *http = nullptr;
+static uint32_t started = 0;
+static const uint32_t WINDOW = 10 * 60 * 1000;
+
+static void report() {
+  File files[2];
+  size_t sizes[2] = {};
+  // Open both files under the logger lock; never hold it across network I/O.
+  xSemaphoreTake(dlog::mtx, portMAX_DELAY);
+  files[0] = LittleFS.open(dlog::OLD, "r");
+  files[1] = LittleFS.open(dlog::PATH, "r");
+  for (int i = 0; i < 2; ++i) if (files[i]) sizes[i] = files[i].size();
+  xSemaphoreGive(dlog::mtx);
+  String header = String("Pancake diagnostic report\nBuild: ") + __DATE__ + " " + __TIME__ +
+    "\nSource: " + sourceName.load() + "\nBoot: " + dlog::bootNo +
+    "\nUptime ms: " + millis() + "\nReset reason: " + (int)esp_reset_reason() +
+    "\nFree heap: " + ESP.getFreeHeap() + "\nFree PSRAM: " + ESP.getFreePsram() +
+    "\nFilesystem mounted: " + (dlog::fsOk ? "yes" : "no") +
+    "\nFilesystem bytes used: " + LittleFS.usedBytes() + "\n--- LOG BEGIN ---\n";
+  const char *end = "\n--- LOG END ---\n";
+  http->sendHeader("Content-Disposition", "attachment; filename=pancake-diagnostics.txt");
+  http->sendHeader("Cache-Control", "no-store");
+  http->setContentLength(header.length() + sizes[0] + sizes[1] + strlen(end));
+  http->send(200, "text/plain; charset=utf-8", "");
+  auto client = http->client();
+  bool ok = client.write((const uint8_t *)header.c_str(), header.length()) == header.length();
+  uint8_t buf[1024];
+  for (int i = 0; i < 2 && ok; ++i) {
+    while (sizes[i] && client.connected() && !stopRequested && millis() - started < WINDOW) {
+      xSemaphoreTake(dlog::mtx, portMAX_DELAY);
+      size_t n = files[i].read(buf, min(sizes[i], sizeof buf));
+      xSemaphoreGive(dlog::mtx);
+      if (!n || client.write(buf, n) != n) { ok = false; break; }
+      sizes[i] -= n;
+      vTaskDelay(1);
+    }
+    if (sizes[i]) ok = false;
+  }
+  for (auto &f : files) if (f) f.close();
+  if (ok) client.write((const uint8_t *)end, strlen(end));
+  client.stop();
+}
+static void task(void *) {
+  WiFi.mode(WIFI_AP);
+  if (WiFi.softAP(ssid, password, 1, false, 1)) {
+    WebServer web(80);
+    http = &web;
+    web.on("/", HTTP_GET, [] {
+      http->sendHeader("Cache-Control", "no-store");
+      http->send(200, "text/html", R"HTML(<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pancake diagnostics</title></head><body style="font:18px system-ui;max-width:36em;margin:2em auto;padding:1em"><h1>Pancake diagnostics</h1><p>Download the report and attach it to ChatGPT.</p><p><a href="/report">Download diagnostic report (.txt)</a></p><p>Keep the gauge powered on until the download finishes.</p></body></html>)HTML");
+    });
+    web.on("/report", HTTP_GET, report);
+    web.begin();
+    while (!stopRequested && millis() - started < WINDOW) {
+      web.handleClient();
+      vTaskDelay(pdMS_TO_TICKS(10));
+    }
+    web.stop();
+    http = nullptr;
+  } else LOG("Diagnostic Wi-Fi failed to start");
+  WiFi.softAPdisconnect(true);
+  WiFi.mode(WIFI_OFF);
+  running = false;
+  vTaskDelete(nullptr);
+}
+static void enable() {
+  if (running) { stopRequested = true; return; }
+  snprintf(ssid, sizeof ssid, "Pancake-%04X", (unsigned)(ESP.getEfuseMac() & 0xffff));
+  snprintf(password, sizeof password, "%08lu", (unsigned long)(esp_random() % 100000000));
+  started = millis();
+  stopRequested = false;
+  running = true;
+  if (xTaskCreate(task, "wifi_diag", 8192, nullptr, 1, nullptr) != pdPASS) running = false;
+}
+static void tick(const char *name) { sourceName = name; }
+static String screen() {
+  if (!running) return "";
+  return String("Wi-Fi: ") + ssid + "\nPassword: " + password + "\nhttp://192.168.4.1\nHold DEBUG to stop";
+}
+} // namespace diag
