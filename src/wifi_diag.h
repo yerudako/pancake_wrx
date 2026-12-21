@@ -3,7 +3,9 @@
 #include <WebServer.h>
 #include <esp_system.h>
 #include <atomic>
+#include <limits.h>
 #include "log.h"
+#include "drivelog.h"
 
 // HTTP runs in its own low-priority task. Only debug files are exported;
 // no remote commands, deletion, or access to arbitrary filesystem paths.
@@ -54,6 +56,58 @@ static void report() {
   if (ok) client.write((const uint8_t *)end, strlen(end));
   client.stop();
 }
+// Read persisted CSV files only. The recorder owns its RAM buffer; do not
+// flush or mutate it from the HTTP task. At most one flush interval is missing.
+static void driveReport() {
+  File dir = LittleFS.open(drive::DIR);
+  int ids[drive::FILES + 2], count = 0;
+  if (dir) {
+    for (File f = dir.openNextFile(); f; f = dir.openNextFile()) {
+      if (count >= drive::FILES + 2) break;
+      const char *name = f.name();
+      const char *slash = strrchr(name, '/');
+      if (slash) name = slash + 1;
+      char *end;
+      long id = strtol(name, &end, 10);
+      if (end != name && !strcmp(end, ".csv") && id >= 0 && id <= INT_MAX) ids[count++] = id;
+    }
+    dir.close();
+  }
+  for (int i = 1; i < count; ++i) {
+    int id = ids[i], j = i;
+    while (j && ids[j-1] > id) { ids[j] = ids[j-1]; --j; }
+    ids[j] = id;
+  }
+  File files[drive::FILES + 2];
+  size_t sizes[drive::FILES + 2] = {};
+  String header = String(drive::HEADER) + "\n";
+  size_t total = header.length();
+  for (int i = 0; i < count; ++i) {
+    files[i] = LittleFS.open(drive::path(ids[i]), "r");
+    if (!files[i]) continue;
+    files[i].readStringUntil('\n');
+    if (files[i].size() >= files[i].position()) sizes[i] = files[i].size() - files[i].position();
+    total += sizes[i];
+  }
+  http->sendHeader("Content-Disposition", "attachment; filename=pancake-drive.csv");
+  http->sendHeader("Cache-Control", "no-store");
+  http->setContentLength(total);
+  http->send(200, "text/csv", "");
+  auto client = http->client();
+  bool ok = client.write((const uint8_t *)header.c_str(), header.length()) == header.length();
+  uint8_t buf[1024];
+  for (int i = 0; i < count && ok; ++i) {
+    while (sizes[i] && client.connected() && !stopRequested && millis() - started < WINDOW) {
+      size_t n = files[i].read(buf, min(sizes[i], sizeof buf));
+      if (!n || client.write(buf, n) != n) { ok = false; break; }
+      sizes[i] -= n;
+      vTaskDelay(1);
+    }
+    if (sizes[i]) ok = false;
+  }
+  for (auto &f : files) if (f) f.close();
+  client.stop();
+}
 static void task(void *) {
   WiFi.mode(WIFI_AP);
   if (WiFi.softAP(ssid, password, 1, false, 1)) {
@@ -61,9 +115,11 @@ static void task(void *) {
     http = &web;
     web.on("/", HTTP_GET, [] {
       http->sendHeader("Cache-Control", "no-store");
-      http->send(200, "text/html", R"HTML(<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pancake diagnostics</title></head><body style="font:18px system-ui;max-width:36em;margin:2em auto;padding:1em"><h1>Pancake diagnostics</h1><p>Download the report and attach it to ChatGPT.</p><p><a href="/report">Download diagnostic report (.txt)</a></p><p>Keep the gauge powered on until the download finishes.</p></body></html>)HTML");
+      http->send(200, "text/html", R"HTML(<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pancake diagnostics</title></head><body style="font:18px system-ui;max-width:36em;margin:2em auto;padding:1em"><h1>Pancake diagnostics</h1><p>Download the report and attach it to ChatGPT.</p><p><a href="/report">Download diagnostic report (.txt)</a></p><p><a href="/drive">Download driving CSV</a></p><p>Keep the gauge powered on until the download finishes.</p><h2>Recent logs</h2><pre id="logs" style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px"></pre><script>async function refresh(){try{let r=await fetch("/tail",{cache:"no-store"});if(!r.ok)throw Error();document.getElementById("logs").textContent=await r.text()}catch(e){document.getElementById("logs").textContent="Connection unavailable"}finally{setTimeout(refresh,2000)}}refresh()</script></body></html>)HTML");
     });
     web.on("/report", HTTP_GET, report);
+    web.on("/drive", HTTP_GET, driveReport);
+    web.on("/tail", HTTP_GET, [] { http->sendHeader("Cache-Control", "no-store"); http->send(200, "text/plain; charset=utf-8", dlog::tail()); });
     web.begin();
     while (!stopRequested && millis() - started < WINDOW) {
       web.handleClient();
@@ -89,6 +145,6 @@ static void enable() {
 static void tick(const char *name) { sourceName = name; }
 static String screen() {
   if (!running) return "";
-  return String("Wi-Fi: ") + ssid + "\nPassword: " + password + "\nhttp://192.168.4.1\nHold DEBUG to stop";
+  return String("Wi-Fi: ") + ssid + "\nPassword: " + password + "\nhttp://192.168.4.1";
 }
 } // namespace diag
