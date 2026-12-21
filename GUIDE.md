@@ -116,10 +116,10 @@ The engine is out of the bike and not in the Mini yet. A bare engine can't repor
 
 This assumes the ECU and loom are still attached and you have a 12 V battery. The battery powers only the **ECU** (the engine's computer); we never crank or start the engine.
 
-**What to buy (about $15):**
-1. **L9637D K-line module with pins already soldered.** It lets Pancake talk to the ECU.
-2. **Female-to-female jumper wires.** They connect everything and slide straight onto pins.
-3. **One 10 kΩ and one 20 kΩ resistor.** The module puts out 5 V and Pancake only takes 3.3 V; these two bring it down. Twist them onto the wires; no breadboard needed.
+**What to buy:**
+1. **K-line module:** [MikroE ISO 9141 Click (MIKROE-4331)](https://www.digikey.ca/en/products/detail/mikroelektronika/MIKROE-4331/13404499) from DigiKey Canada. It's an L9637 board with pins already soldered and screw terminals for the bike's wires. Amazon.ca only sells the bare chip, which would need soldering.
+2. **Female-to-female jumper wires:** [ELEGOO 40 pcs, 20 cm (Amazon.ca)](https://www.amazon.ca/ELEGOO-Breadboard-Multicolor-compatible-programming/dp/B0H6F428L1). They slide straight onto pins.
+3. **10 kΩ and 20 kΩ resistors:** [resistor kit with both values (Amazon.ca)](https://www.amazon.ca/Resistor-Resistors-Assortment-Breadboard-Electronics/dp/B0GWQJPM3Q). The module puts out 5 V and Pancake only takes 3.3 V; these two bring it down. Twist them onto the wires; no breadboard needed.
 
 **Steps:**
 1. **Power the ECU:** check the loom's main fuse (inside the starter relay, next to the battery leads) is in. Connect the loom's black lead to battery −, then its red lead to battery +. Tape up any loose wire ends.
