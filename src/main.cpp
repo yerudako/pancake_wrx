@@ -70,7 +70,7 @@ static lv_obj_t *boostArc, *boostVal, *boostPeak;
 static lv_obj_t *ovCoolant, *ovIat, *ovAfr, *ovVolts, *srcLbl;
 static lv_obj_t *rpmArc, *rpmVal, *gearVal;
 static lv_obj_t *wgVal, *injVal;
-static lv_obj_t *debugLbl;
+static lv_obj_t *debugLbl, *wifiLbl, *wifiBtnLbl;
 static lv_obj_t *gDot, *gVal, *gPeak;
 static const int G_R = 140;  // pixels per 1 g
 
@@ -120,7 +120,7 @@ static void setSource(DataSource *s) {
 static void onTap(lv_event_t *) { nextPage(page); }
 
 static void onLongPress(lv_event_t *) {
-  if (page == DEBUG_PAGE) { LOG("===== MARK (long-press) ====="); diag::enable(); }
+  if (page == DEBUG_PAGE) LOG("===== MARK (long-press) =====");
   else if (page == G_PAGE) { gforce::calibrate(); sound::beep(); }
   else peakBoost = -99;
 }
@@ -235,6 +235,17 @@ static void buildUi() {
   lv_obj_set_style_text_color(debugLbl, lv_color_white(), 0);
   lv_obj_align(debugLbl, LV_ALIGN_TOP_MID, 0, 70);
   lv_label_set_text(debugLbl, "");
+  lv_obj_set_height(debugLbl, 230);
+  wifiLbl = mkLabel(pages[5], &lv_font_montserrat_14, lv_color_hex(0x00a0ff), LV_ALIGN_TOP_MID, 0, 300, "");
+  lv_obj_set_style_text_align(wifiLbl, LV_TEXT_ALIGN_CENTER, 0);
+  lv_obj_t *wifiBtn = lv_btn_create(pages[5]);
+  lv_obj_set_size(wifiBtn, 190, 42);
+  lv_obj_align(wifiBtn, LV_ALIGN_TOP_MID, 0, 380);
+  lv_obj_clear_flag(wifiBtn, LV_OBJ_FLAG_EVENT_BUBBLE);
+  lv_obj_add_event_cb(wifiBtn, [](lv_event_t *) { diag::enable(); }, LV_EVENT_CLICKED, nullptr);
+  wifiBtnLbl = lv_label_create(wifiBtn);
+  lv_label_set_text(wifiBtnLbl, "Enable Wi-Fi");
+  lv_obj_center(wifiBtnLbl);
 
   // Page 6: choose mode (saved, then restart)
   pages[6] = mkPage();
@@ -396,9 +407,21 @@ void loop() {
   drive::tick();
   diag::tick(source->name());
   if (page == DEBUG_PAGE) {
-    String status = diag::screen();
-    if (!status.length()) status = dlog::tail();
-    if (status != lv_label_get_text(debugLbl)) lv_label_set_text(debugLbl, status.c_str());
+    static uint32_t lastDebug = 0;
+    if (millis() - lastDebug >= 250) {
+      lastDebug = millis();
+      String logs = dlog::tail();
+      // Keep the newest entries visible in the space above Wi-Fi controls.
+      int lines = 0;
+      for (int i = logs.length() - 1; i >= 0; --i) {
+        if (logs[i] == '\n' && ++lines > 9) { logs = logs.substring(i + 1); break; }
+      }
+      if (logs != lv_label_get_text(debugLbl)) lv_label_set_text(debugLbl, logs.c_str());
+      String status = diag::screen();
+      if (status != lv_label_get_text(wifiLbl)) lv_label_set_text(wifiLbl, status.c_str());
+      const char *label = diag::running ? "Disable Wi-Fi" : "Enable Wi-Fi";
+      if (strcmp(label, lv_label_get_text(wifiBtnLbl))) lv_label_set_text(wifiBtnLbl, label);
+    }
   }
   lv_timer_handler();
   delay(5);
