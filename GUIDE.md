@@ -28,7 +28,7 @@ flowchart LR
 - **🟩 [MikroE ISO 9141 Click](https://www.digikey.ca/en/products/detail/mikroelektronika/MIKROE-4331/13404499)** (Mini). A thumb-sized board with an [L9637](https://www.st.com/resource/en/datasheet/l9637.pdf) chip that translates between the ECU's 12 V **K-line** and Pancake's 3.3 V pins.
 - **🧵 [Female-to-female jumper wires](https://www.digikey.ca/en/products/detail/adafruit-industries-llc/3141/7244962)** (Mini). They slide onto pins, so no soldering.
 
-Everything above is ordered. The 10 kΩ and 20 kΩ resistors in the order aren't needed any more (see section 7); keep them as spares.
+Everything above is ordered. The 10 kΩ and 20 kΩ resistors in the order aren't normally needed (see section 7); they're only for [the 5V case](#my-click-is-set-to-5v).
 
 ## 3. What Pancake shows
 
@@ -103,7 +103,7 @@ This assumes the engine still has its **ECU** (a flat black Denso box, sticker *
 
 **Wire colours in the picture:** red = 3.3 V, black = ground, blue/amber = data, orange = 12 V, purple = K-line.
 
-1. **Check the Click is on 3.3 V.** Find the tiny part labelled **VCC SEL** (JP1) on the Click. It should sit on the **3V3** side, which is how it ships. Then its signals are safe for Pancake, so **no resistors are needed**. If it's on **5V**, don't wire it up yet: moving it takes a soldering iron (or a grown-up with one).
+1. **Check the Click is on 3.3 V.** Find the tiny part labelled **VCC SEL** (JP1) on the Click. It should sit on the **3V3** side, which is how it ships. Then its signals are safe for Pancake, so **no resistors are needed**. If it's on **5V**, see [the FAQ at the end](#my-click-is-set-to-5v).
 2. **Jumper wires from Pancake's 8-pin header to the Click.** The header is the black strip on the back. Each hole has its name printed next to it:
 
    ![Back of Pancake: IO18 at the top goes to Click TX, IO17 to Click RX, 3V3 to Click 3V3, GND to Click GND and battery minus](docs/pancake-header.jpg)
@@ -178,3 +178,20 @@ Each power-up starts with `=== boot N ===`; each line starts with seconds since 
 - Pancake only **reads**. It never writes to an ECU, so it can't change how an engine runs.
 - Glance, don't stare. Don't fiddle with it while driving.
 - On the bench: **never press start**, tape loose wire ends, and connect battery − first.
+
+## Appendix: FAQ
+
+### My Click is set to 5V
+
+Pancake's pins are 3.3 V. More than that can damage them, so pick one of these.
+
+**Option 1 (easiest, no tools): move one wire.** VCC SEL only chooses which Click pin powers the chip. So plug Pancake's **3V3** wire into the Click's **5V** pin instead of its 3V3 pin. The chip still gets 3.3 V, and everything else in the guide stays the same.
+
+**Option 2: move the jumper.** It's a tiny soldered part (or a solder blob). Heat it with a soldering iron and slide or re-blob it onto the **3V3** pads. Then wire it as in the guide.
+
+**Option 3: resistors.** Only if you really want the Click at 5V. Uses the 10 kΩ and 20 kΩ resistors you ordered.
+- Pancake **VBUS** (5 V from USB) → Click **5V**. Pancake **GND** → Click **GND**.
+- Click **TX** → **10k** → Pancake **IO18**, and a **20k** from **IO18** to **GND**. This turns the Click's 5 V into about 3.3 V.
+- Pancake **IO17** → Click **RX** directly. Pancake's 3.3 V is a bit low for a 5V chip, so this side may not work. If you only see `no reply`, use Option 1.
+
+Not sure which it is? Send a photo of the Click before wiring.
