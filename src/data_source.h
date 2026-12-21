@@ -3,14 +3,13 @@
 
 struct Metrics {
   float boostPsi = 0;      // MAP - baro
-  float fbkc = 0;          // feedback knock correction, degrees
-  float flkc = 0;          // fine learned knock correction, degrees
-  float iam = 1.0;         // ignition advance multiplier, 0..1
   float coolantC = 0;
   float afr = 14.7;
   float volts = 0;
   float rpm = 0;
   float iatC = 0;
+  float wgdc = 0;           // wastegate duty, %
+  float idc = 0;            // injector duty, %
   int gear = 0;            // 0 = neutral, -1 = unknown
   bool valid = false;
 };
@@ -41,9 +40,6 @@ class SimSource : public DataSource {
     bool bad = (int)(t / 12) % 3 == 2;
     float target = phase < 6 ? -8.0f : (phase < 9 ? (phase - 6) * (bad ? 7.5f : 6.0f) : -12.0f);
     m.boostPsi += (target - m.boostPsi) * 0.08f;
-    m.fbkc = (m.boostPsi > 15 && (now / 700) % 5 == 0) ? -1.4f : 0.0f;
-    m.flkc = -0.35f;
-    m.iam = 1.0f;
     m.coolantC = min(92.0f, 20.0f + t * 1.0f) + sinf(t / 7) * 1.5f;
     m.afr = m.boostPsi > 2 ? (bad ? 12.8f : 11.2f) + random(-2, 3) * 0.05f : 14.7f + sinf(t * 3) * 0.3f;
     m.volts = 14.1f + sinf(t / 3) * 0.15f;
@@ -52,6 +48,8 @@ class SimSource : public DataSource {
     m.rpm += (1300 + rev * 12500 - m.rpm) * 0.08f;
     m.gear = phase < 6 ? 3 : (phase < 9 ? 2 : 4);
     m.iatC = 28 + sinf(t / 9) * 3;
+    m.wgdc = m.boostPsi > 0 ? (bad ? 98.0f : 70.0f + m.boostPsi) : 0.0f;
+    m.idc = m.boostPsi > 2 ? (bad ? 92.0f : 75.0f) : 6.0f + m.rpm / 1000;
     m.valid = true;
     return true;
   }

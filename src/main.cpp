@@ -63,10 +63,10 @@ static lv_obj_t *pages[NPAGES];
 static int page = 0;
 
 static lv_obj_t *boostArc, *boostVal, *boostPeak;
-static lv_obj_t *fbkcVal, *flkcVal, *iamVal;
 static lv_obj_t *ovBoost, *ovCoolant, *ovAfr, *ovVolts, *srcLbl;
 static lv_obj_t *rpmArc, *rpmVal, *gearVal;
 static lv_obj_t *mnCoolant, *mnIat, *mnVolts, *mnAfr;
+static lv_obj_t *wgVal, *injVal;
 static lv_obj_t *debugLbl;
 
 static lv_obj_t *mkPage() {
@@ -107,8 +107,8 @@ static void setSource(DataSource *s) {
   LOG("mode -> %s", source->name());
   source->begin();
   lv_label_set_text(srcLbl, source->name());
-  lv_obj_t *vals[] = {boostVal, fbkcVal, flkcVal, iamVal, ovBoost, ovCoolant, ovAfr, ovVolts,
-                      rpmVal, mnCoolant, mnIat, mnAfr, mnVolts};
+  lv_obj_t *vals[] = {boostVal, ovBoost, ovCoolant, ovAfr, ovVolts,
+                      wgVal, injVal, rpmVal, mnCoolant, mnIat, mnAfr, mnVolts};
   for (lv_obj_t *v : vals) lv_label_set_text(v, "--");
   nextPage(NPAGES - 1);
 }
@@ -166,21 +166,18 @@ static void buildUi() {
   mkLabel(pages[0], &lv_font_montserrat_20, lv_color_hex(0x9a9a9a), LV_ALIGN_CENTER, 0, 60, "psi");
   boostPeak = mkLabel(pages[0], &lv_font_montserrat_20, lv_color_hex(0xffb000), LV_ALIGN_CENTER, 0, 120, "peak --");
 
-  // Page 1: knock
+  // Page 1: overview
   pages[1] = mkPage();
-  mkLabel(pages[1], &lv_font_montserrat_28, lv_color_hex(0x9a9a9a), LV_ALIGN_TOP_MID, 0, 60, "KNOCK");
-  mkLabel(pages[1], &lv_font_montserrat_20, lv_color_hex(0x9a9a9a), LV_ALIGN_CENTER, -110, -60, "FBKC");
-  fbkcVal = mkLabel(pages[1], &lv_font_montserrat_48, lv_color_white(), LV_ALIGN_CENTER, 60, -60, "--");
-  mkLabel(pages[1], &lv_font_montserrat_20, lv_color_hex(0x9a9a9a), LV_ALIGN_CENTER, -110, 20, "FLKC");
-  flkcVal = mkLabel(pages[1], &lv_font_montserrat_48, lv_color_white(), LV_ALIGN_CENTER, 60, 20, "--");
-  mkLabel(pages[1], &lv_font_montserrat_20, lv_color_hex(0x9a9a9a), LV_ALIGN_CENTER, -110, 100, "IAM");
-  iamVal = mkLabel(pages[1], &lv_font_montserrat_48, lv_color_white(), LV_ALIGN_CENTER, 60, 100, "--");
-
-  // Page 2: overview
-  pages[2] = mkPage();
   const char *const names[] = {"BOOST psi", "COOLANT C", "AFR", "VOLTS"};
   lv_obj_t **vals[] = {&ovBoost, &ovCoolant, &ovAfr, &ovVolts};
-  mkGrid(pages[2], names, vals);
+  mkGrid(pages[1], names, vals);
+
+  // Page 2: wastegate + injector duty
+  pages[2] = mkPage();
+  mkLabel(pages[2], &lv_font_montserrat_20, lv_color_hex(0x9a9a9a), LV_ALIGN_CENTER, 0, -110, "WASTEGATE %");
+  wgVal = mkLabel(pages[2], &lv_font_montserrat_48, lv_color_white(), LV_ALIGN_CENTER, 0, -60, "--");
+  mkLabel(pages[2], &lv_font_montserrat_20, lv_color_hex(0x9a9a9a), LV_ALIGN_CENTER, 0, 30, "INJECTOR %");
+  injVal = mkLabel(pages[2], &lv_font_montserrat_48, lv_color_white(), LV_ALIGN_CENTER, 0, 80, "--");
 
   // Page 3: Mini RPM + gear
   pages[3] = mkPage();
@@ -241,14 +238,14 @@ static void updateUi() {
   else lv_label_set_text_fmt(boostVal, "%.1f", m.boostPsi);
   lv_label_set_text_fmt(boostPeak, "peak %.1f", peakBoost);
 
-  setColored(fbkcVal, "%.2f", m.fbkc, m.fbkc < 0, m.fbkc <= -2.8f);
-  setColored(flkcVal, "%.2f", m.flkc, m.flkc < 0, m.flkc <= -2.8f);
-  setColored(iamVal, "%.2f", m.iam, m.iam < 1.0f, m.iam < 0.75f);
 
   setColored(ovBoost, "%.1f", m.boostPsi, m.boostPsi > 18, m.boostPsi > 21);
   setColored(ovCoolant, "%.0f", m.coolantC, m.coolantC < 70 || m.coolantC > 100, m.coolantC > 108);
   setColored(ovAfr, "%.1f", m.afr, m.boostPsi > 5 && m.afr > 11.8f, m.boostPsi > 5 && m.afr > 12.5f);
   setColored(ovVolts, "%.1f", m.volts, m.volts < 13.0f || m.volts > 14.8f, m.volts < 12.0f);
+
+  setColored(wgVal, "%.0f", m.wgdc, m.wgdc > 90, false);
+  setColored(injVal, "%.0f", m.idc, m.idc > 85, m.idc > 95);
 
   // R1 redline is ~13,750 rpm; shift light from 12,500.
   lv_arc_set_value(rpmArc, isnan(m.rpm) ? 0 : (int)(m.rpm / 100));

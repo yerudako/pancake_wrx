@@ -4,7 +4,7 @@
 
 ## 1. The big idea
 
-Every modern engine has a computer called the **ECU** (Engine Control Unit). It measures everything: turbo boost, temperatures, engine speed, knock. The dashboard only shows a few of those numbers. Pancake **asks the ECU for the rest** and shows them on its round screen, about 10–20 times a second.
+Every modern engine has a computer called the **ECU** (Engine Control Unit). It measures everything: turbo boost, temperatures, engine speed, fuel. The dashboard only shows a few of those numbers. Pancake **asks the ECU for the rest** and shows them on its round screen, about 10–20 times a second.
 
 ```mermaid
 flowchart LR
@@ -35,12 +35,10 @@ Everything above is ordered. The 10 kΩ and 20 kΩ resistors in the order aren't
 **Subaru pages:**
 
 - **Boost (psi):** how hard the turbo pushes air in. Below 0 is vacuum (cruising); above 0 means the turbo is working. Red above 20.
-- **Knock (FBKC, FLKC, IAM):** "knock" is fuel exploding at the wrong moment. The ECU protects the engine by pulling back the spark timing.
-  - **FBKC:** how much it's pulling back right now.
-  - **FLKC:** how much it has learned to pull back.
-  - **IAM:** its overall confidence (1.0 is perfect).
-  - Anything below 0, or IAM below 1, is a warning. [How Subaru knock control works](https://www.romraider.com/forum/viewtopic.php?t=6110)
 - **Overview:** boost, coolant °C, AFR (air/fuel ratio: about 14.7 cruising, about 11 under boost) and volts (about 14 V with the engine running).
+- **Duty:**
+  - **Wastegate %:** how hard the ECU holds the turbo's wastegate shut to make boost. Yellow above 90% means it's running out of room.
+  - **Injector %:** how much of the time the fuel injectors are open. Yellow above 85%, red above 95% means they're maxed out.
 
 **Mini pages:**
 
@@ -90,7 +88,7 @@ Tapping a button saves your choice and **restarts Pancake** (about 2 seconds). T
 2. **Power Pancake** with a USB-C cable from a USB car charger in the 12 V socket.
 3. **Turn the key on** (engine on or off). There's no pairing. Within about 15 s the blue word changes from **SIM** to **SUBARU**.
    - If it doesn't, open MODE and pick **AUTO** or **SUBARU**.
-4. **Check the DEBUG page** and send me a photo. It shows the ECU's **ROM ID**, which I need to switch on the knock numbers.
+4. **Check the DEBUG page** and send me a photo. It shows what the car answered, including the ECU's **ROM ID**.
 5. **Mount Pancake** where you can glance at it without looking away from the road.
 
 Unplug the OBDLink if the car will sit for weeks, because it slowly drains the battery.
@@ -136,7 +134,7 @@ With the engine off we can see temperature, throttle and battery volts; RPM need
 
 ## 8. The software
 
-- [**PlatformIO**](https://platformio.org/) builds the firmware and copies it onto Pancake over USB (COM4).
+- [**PlatformIO**](https://platformio.org/) builds the firmware and copies it onto Pancake over USB. To change the software yourself, see [CONTRIBUTING.md](CONTRIBUTING.md).
 - [**Arduino**](https://docs.arduino.cc/): every program has `setup()` (runs once) and `loop()` (runs forever).
 - [**LVGL**](https://docs.lvgl.io/8.4/) draws the arcs, numbers and buttons, and handles taps.
 - Drivers: [Arduino_GFX](https://github.com/moononournation/Arduino_GFX) for the screen, [SensorLib](https://github.com/lewisxhe/SensorLib) for touch.
@@ -147,7 +145,7 @@ With the engine off we can see temperature, throttle and battery volts; RPM need
 - `src/main.cpp`: screen, touch, pages, MODE buttons, and picking the car.
 - `src/data_source.h`: the shape every data source shares, plus the **simulator** (a fake drive).
 - `src/detect.h`: listens for the OBDLink's Bluetooth "hello".
-- `src/subaru.h`: talks to the OBDLink using [ELM327 commands](https://www.elmelectronics.com/wp-content/uploads/2017/01/ELM327DS.pdf), standard [OBD-II PIDs](https://en.wikipedia.org/wiki/OBD-II_PIDs), and Subaru's own **SSM** language for knock ([RomRaider](https://www.romraider.com/)).
+- `src/subaru.h`: talks to the OBDLink using [ELM327 commands](https://www.elmelectronics.com/wp-content/uploads/2017/01/ELM327DS.pdf), standard [OBD-II PIDs](https://en.wikipedia.org/wiki/OBD-II_PIDs), and Subaru's own **SSM** language for wastegate and injector duty ([RomRaider](https://www.romraider.com/)).
 - `src/mini.h`: talks to the R1 ECU on the K-line ([ISO 9141 / KWP2000](https://en.wikipedia.org/wiki/Keyword_Protocol_2000)).
 - `src/log.h`: the diary.
 
@@ -169,7 +167,7 @@ Each power-up starts with `=== boot N ===`; each line starts with seconds since 
 3. ✅ Mini code written: K-line probe (dash protocol, then KWP2000) and battery volts.
 4. ✅ MODE page: pick the car on the screen, no PC needed.
 5. ✅ Mini parts ordered (ISO 9141 Click, jumper wires).
-6. ⏳ **Subaru:** first test in the car, then knock numbers from the ROM ID.
+6. ⏳ **Subaru:** first test in the car, then check the duty numbers look right.
 7. ⏳ **Mini:** bench test, send the log, decode RPM and temperature.
 8. ⏳ Mount in both cars; optional air/fuel sensor for the Mini.
 

@@ -29,7 +29,7 @@ static void set(float Metrics::*field, float v) {
 
 static Metrics unknown() {
   Metrics m;
-  m.boostPsi = m.fbkc = m.flkc = m.iam = m.coolantC = m.afr = m.volts = m.rpm = m.iatC = NAN;
+  m.boostPsi = m.coolantC = m.afr = m.volts = m.rpm = m.iatC = m.wgdc = m.idc = NAN;
   m.gear = -1;
   m.valid = true;
   return m;

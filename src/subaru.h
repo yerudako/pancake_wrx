@@ -14,12 +14,6 @@ static portMUX_TYPE mux = portMUX_INITIALIZER_UNLOCKED;
 static Metrics live;
 static volatile uint32_t seq = 0;
 
-// Fill these in once we see the car's ROM ID in the log (RomRaider logger defs).
-struct KnockAddrs { const char *romId; uint32_t fbkc, flkc, iam; };
-static const KnockAddrs KNOCK_TABLE[] = {
-    {"", 0, 0, 0},
-};
-
 static void set(float Metrics::*field, float v) {
   portENTER_CRITICAL(&mux);
   live.*field = v;
@@ -29,7 +23,7 @@ static void set(float Metrics::*field, float v) {
 
 static Metrics unknown() {
   Metrics m;
-  m.boostPsi = m.fbkc = m.flkc = m.iam = m.coolantC = m.afr = m.volts = m.rpm = m.iatC = NAN;
+  m.boostPsi = m.coolantC = m.afr = m.volts = m.rpm = m.iatC = m.wgdc = m.idc = NAN;
   m.valid = true;
   return m;
 }
@@ -100,18 +94,17 @@ static int pid(uint8_t p, uint8_t *data, int max) {
   return 0;
 }
 
-// SSM read of a 4-byte big-endian float at a RAM address (extended params).
-static bool ssmFloat(uint32_t addr, float &out) {
-  char c[40];
-  snprintf(c, sizeof c, "A800%06lX%06lX%06lX%06lX", addr, addr + 1, addr + 2, addr + 3);
+// SSM read of one byte at an ECU RAM address.
+static bool ssmByte(uint32_t addr, uint8_t &out) {
+  char c[16];
+  snprintf(c, sizeof c, "A800%06lX", addr);
   String r = cmd(c);
-  uint8_t b[8];
-  if (bytes(r, b, sizeof b) < 5 || b[0] != 0xE8) {
+  uint8_t b[4];
+  if (bytes(r, b, sizeof b) < 2 || b[0] != 0xE8) {
     if (failCount++ < 30) LOG("SSM %06lX failed: '%s'", addr, r.c_str());
     return false;
   }
-  uint32_t u = (uint32_t)b[1] << 24 | b[2] << 16 | b[3] << 8 | b[4];
-  memcpy(&out, &u, 4);
+  out = b[1];
   return true;
 }
 
@@ -135,8 +128,6 @@ static bool findChars(BLEClient *c) {
   return rx != nullptr;
 }
 
-static const KnockAddrs *knock = nullptr;
-
 static bool init() {
   const char *setup[] = {"ATZ", "ATE0", "ATL0", "ATS0", "ATH0", "ATSP6", "ATSH7E0", "ATI", "STI", "ATRV"};
   for (const char *c : setup) {
@@ -158,9 +149,6 @@ static bool init() {
     char rom[11];
     snprintf(rom, sizeof rom, "%02X%02X%02X%02X%02X", s[4], s[5], s[6], s[7], s[8]);
     LOG("ROM ID %s", rom);
-    for (auto &k : KNOCK_TABLE)
-      if (!strcmp(k.romId, rom)) knock = &k;
-    LOG(knock ? "knock addresses known" : "knock addresses unknown for this ROM: send me the log");
   }
   return true;
 }
@@ -172,7 +160,6 @@ static void run() {
   for (uint32_t i = 0; connected; i++) {
     // Boost every cycle; everything else takes turns.
     if (pid(0x0B, d, 1)) set(&Metrics::boostPsi, (d[0] - baro) * 0.145038f);
-    float f;
     switch (i % 8) {
       case 0: if (pid(0x33, d, 1)) baro = d[0]; break;
       case 1: if (pid(0x05, d, 1)) set(&Metrics::coolantC, d[0] - 40); break;
@@ -180,17 +167,15 @@ static void run() {
       case 3: if (pid(0x42, d, 2) == 2) set(&Metrics::volts, (d[0] * 256 + d[1]) / 1000.0f); break;
       case 4: if (pid(0x0C, d, 2) == 2) set(&Metrics::rpm, (d[0] * 256 + d[1]) / 4.0f); break;
       case 5: if (pid(0x0F, d, 1)) set(&Metrics::iatC, d[0] - 40); break;
-      case 6: if (knock && ssmFloat(knock->fbkc, f)) set(&Metrics::fbkc, f); break;
-      case 7:
-        if (knock && (i / 8) % 2 == 0 && ssmFloat(knock->flkc, f)) set(&Metrics::flkc, f);
-        if (knock && (i / 8) % 2 == 1 && ssmFloat(knock->iam, f)) set(&Metrics::iam, f);
-        break;
+      // Wastegate duty (P36) and injector pulse width (P21); duty = ms * rpm / 1200.
+      case 6: if (ssmByte(0x30, d[0])) set(&Metrics::wgdc, d[0] * 100.0f / 255); break;
+      case 7: if (ssmByte(0x20, d[0]) && !isnan(live.rpm)) set(&Metrics::idc, d[0] * 0.256f * live.rpm / 1200); break;
     }
     if (millis() - lastSummary > 10000) {
       lastSummary = millis();
       Metrics m;
       portENTER_CRITICAL(&mux); m = live; portEXIT_CRITICAL(&mux);
-      LOG("ok %lu fail %lu | boost %.1f cool %.0f afr %.1f V %.1f rpm %.0f", okCount, failCount, m.boostPsi, m.coolantC, m.afr, m.volts, m.rpm);
+      LOG("ok %lu fail %lu | boost %.1f cool %.0f afr %.1f V %.1f rpm %.0f wg %.0f inj %.0f", okCount, failCount, m.boostPsi, m.coolantC, m.afr, m.volts, m.rpm, m.wgdc, m.idc);
     }
   }
 }
