@@ -1,0 +1,210 @@
+#include <Arduino.h>
+#include <Wire.h>
+#include <lvgl.h>
+#include <Arduino_GFX_Library.h>
+#include <TouchDrvCSTXXX.hpp>
+#include "board.h"
+#include "data_source.h"
+
+static Arduino_DataBus *bus = new Arduino_ESP32QSPI(PIN_LCD_CS, PIN_LCD_SCLK, PIN_LCD_D0, PIN_LCD_D1, PIN_LCD_D2, PIN_LCD_D3);
+static Arduino_CO5300 *gfx = new Arduino_CO5300(bus, PIN_LCD_RST, 0, LCD_W, LCD_H, 6, 0, 0, 0);
+static TouchDrvCST92xx touch;
+static volatile bool touchIrq = false;
+
+static SimSource sim;
+static DataSource *source = &sim;
+static Metrics m;
+static float peakBoost = -99;
+
+// ---------- LVGL glue ----------
+static void flushCb(lv_disp_drv_t *d, const lv_area_t *a, lv_color_t *px) {
+  gfx->draw16bitRGBBitmap(a->x1, a->y1, (uint16_t *)&px->full, a->x2 - a->x1 + 1, a->y2 - a->y1 + 1);
+  lv_disp_flush_ready(d);
+}
+
+// CO5300 needs even-aligned windows.
+static void rounderCb(lv_disp_drv_t *, lv_area_t *a) {
+  a->x1 &= ~1; a->y1 &= ~1;
+  a->x2 |= 1;  a->y2 |= 1;
+}
+
+static void touchCb(lv_indev_drv_t *, lv_indev_data_t *data) {
+  int16_t x[1], y[1];
+  if (touchIrq || digitalRead(PIN_TP_INT) == LOW) {
+    touchIrq = false;
+    if (touch.getPoint(x, y, 1)) {
+      data->state = LV_INDEV_STATE_PR;
+      data->point.x = x[0];
+      data->point.y = y[0];
+      return;
+    }
+  }
+  data->state = LV_INDEV_STATE_REL;
+}
+
+// ---------- UI ----------
+static const lv_color_t C_BG = lv_color_black();
+static lv_obj_t *pages[3];
+static int page = 0;
+
+static lv_obj_t *boostArc, *boostVal, *boostPeak;
+static lv_obj_t *fbkcVal, *flkcVal, *iamVal;
+static lv_obj_t *ovBoost, *ovCoolant, *ovAfr, *ovVolts, *srcLbl;
+
+static lv_obj_t *mkPage() {
+  lv_obj_t *p = lv_obj_create(lv_scr_act());
+  lv_obj_remove_style_all(p);
+  lv_obj_set_size(p, LCD_W, LCD_H);
+  lv_obj_clear_flag(p, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_add_flag(p, LV_OBJ_FLAG_HIDDEN | LV_OBJ_FLAG_EVENT_BUBBLE);
+  return p;
+}
+
+static lv_obj_t *mkLabel(lv_obj_t *parent, const lv_font_t *f, lv_color_t c, lv_align_t al, int x, int y, const char *txt) {
+  lv_obj_t *l = lv_label_create(parent);
+  lv_obj_set_style_text_font(l, f, 0);
+  lv_obj_set_style_text_color(l, c, 0);
+  lv_label_set_text(l, txt);
+  lv_obj_align(l, al, x, y);
+  lv_obj_add_flag(l, LV_OBJ_FLAG_EVENT_BUBBLE);
+  return l;
+}
+
+static void showPage(int i) {
+  for (int k = 0; k < 3; k++) lv_obj_add_flag(pages[k], LV_OBJ_FLAG_HIDDEN);
+  lv_obj_clear_flag(pages[i], LV_OBJ_FLAG_HIDDEN);
+  page = i;
+}
+
+static void onTap(lv_event_t *) { showPage((page + 1) % 3); }
+
+static void onLongPress(lv_event_t *) { peakBoost = -99; }
+
+static void buildUi() {
+  lv_obj_t *scr = lv_scr_act();
+  lv_obj_set_style_bg_color(scr, C_BG, 0);
+  lv_obj_add_event_cb(scr, onTap, LV_EVENT_SHORT_CLICKED, nullptr);
+  lv_obj_add_event_cb(scr, onLongPress, LV_EVENT_LONG_PRESSED, nullptr);
+
+  // Page 0: boost
+  pages[0] = mkPage();
+  boostArc = lv_arc_create(pages[0]);
+  lv_obj_set_size(boostArc, 440, 440);
+  lv_obj_center(boostArc);
+  lv_arc_set_bg_angles(boostArc, 135, 45);
+  lv_arc_set_range(boostArc, -150, 250);
+  lv_obj_remove_style(boostArc, nullptr, LV_PART_KNOB);
+  lv_obj_clear_flag(boostArc, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_set_style_arc_width(boostArc, 28, LV_PART_MAIN);
+  lv_obj_set_style_arc_width(boostArc, 28, LV_PART_INDICATOR);
+  lv_obj_set_style_arc_color(boostArc, lv_color_hex(0x202020), LV_PART_MAIN);
+  lv_obj_add_flag(boostArc, LV_OBJ_FLAG_EVENT_BUBBLE);
+  mkLabel(pages[0], &lv_font_montserrat_28, lv_color_hex(0x9a9a9a), LV_ALIGN_CENTER, 0, -95, "BOOST");
+  boostVal = mkLabel(pages[0], &lv_font_montserrat_48, lv_color_white(), LV_ALIGN_CENTER, 0, -15, "--");
+  lv_obj_set_style_transform_zoom(boostVal, 512, 0);
+  mkLabel(pages[0], &lv_font_montserrat_20, lv_color_hex(0x9a9a9a), LV_ALIGN_CENTER, 0, 60, "psi");
+  boostPeak = mkLabel(pages[0], &lv_font_montserrat_20, lv_color_hex(0xffb000), LV_ALIGN_CENTER, 0, 120, "peak --");
+
+  // Page 1: knock
+  pages[1] = mkPage();
+  mkLabel(pages[1], &lv_font_montserrat_28, lv_color_hex(0x9a9a9a), LV_ALIGN_TOP_MID, 0, 60, "KNOCK");
+  mkLabel(pages[1], &lv_font_montserrat_20, lv_color_hex(0x9a9a9a), LV_ALIGN_CENTER, -110, -60, "FBKC");
+  fbkcVal = mkLabel(pages[1], &lv_font_montserrat_48, lv_color_white(), LV_ALIGN_CENTER, 60, -60, "--");
+  mkLabel(pages[1], &lv_font_montserrat_20, lv_color_hex(0x9a9a9a), LV_ALIGN_CENTER, -110, 20, "FLKC");
+  flkcVal = mkLabel(pages[1], &lv_font_montserrat_48, lv_color_white(), LV_ALIGN_CENTER, 60, 20, "--");
+  mkLabel(pages[1], &lv_font_montserrat_20, lv_color_hex(0x9a9a9a), LV_ALIGN_CENTER, -110, 100, "IAM");
+  iamVal = mkLabel(pages[1], &lv_font_montserrat_48, lv_color_white(), LV_ALIGN_CENTER, 60, 100, "--");
+
+  // Page 2: overview
+  pages[2] = mkPage();
+  const char *names[] = {"BOOST psi", "COOLANT C", "AFR", "VOLTS"};
+  lv_obj_t **vals[] = {&ovBoost, &ovCoolant, &ovAfr, &ovVolts};
+  for (int i = 0; i < 4; i++) {
+    int x = (i % 2) ? 95 : -95, y = (i / 2) ? 70 : -70;
+    mkLabel(pages[2], &lv_font_montserrat_14, lv_color_hex(0x9a9a9a), LV_ALIGN_CENTER, x, y - 40, names[i]);
+    *vals[i] = mkLabel(pages[2], &lv_font_montserrat_48, lv_color_white(), LV_ALIGN_CENTER, x, y + 5, "--");
+  }
+
+  srcLbl = mkLabel(scr, &lv_font_montserrat_14, lv_color_hex(0x00a0ff), LV_ALIGN_BOTTOM_MID, 0, -30, "");
+  showPage(0);
+}
+
+static void setColored(lv_obj_t *l, const char *fmt, float v, bool warn, bool bad) {
+  lv_label_set_text_fmt(l, fmt, v);
+  lv_obj_set_style_text_color(l, bad ? lv_color_hex(0xff3030) : warn ? lv_color_hex(0xffb000) : lv_color_white(), 0);
+}
+
+static void updateUi() {
+  peakBoost = max(peakBoost, m.boostPsi);
+  lv_arc_set_value(boostArc, (int)(m.boostPsi * 10));
+  lv_obj_set_style_arc_color(boostArc, m.boostPsi > 20 ? lv_color_hex(0xff3030) : m.boostPsi > 0 ? lv_color_hex(0xffb000) : lv_color_hex(0x00a0ff), LV_PART_INDICATOR);
+  lv_label_set_text_fmt(boostVal, "%.1f", m.boostPsi);
+  lv_label_set_text_fmt(boostPeak, "peak %.1f", peakBoost);
+
+  setColored(fbkcVal, "%.2f", m.fbkc, m.fbkc < 0, m.fbkc <= -2.8f);
+  setColored(flkcVal, "%.2f", m.flkc, m.flkc < 0, m.flkc <= -2.8f);
+  setColored(iamVal, "%.2f", m.iam, m.iam < 1.0f, m.iam < 0.75f);
+
+  setColored(ovBoost, "%.1f", m.boostPsi, m.boostPsi > 18, m.boostPsi > 21);
+  setColored(ovCoolant, "%.0f", m.coolantC, m.coolantC > 100, m.coolantC > 108);
+  setColored(ovAfr, "%.1f", m.afr, m.boostPsi > 5 && m.afr > 11.8f, m.boostPsi > 5 && m.afr > 12.5f);
+  setColored(ovVolts, "%.1f", m.volts, m.volts < 13.0f || m.volts > 14.8f, m.volts < 12.0f);
+
+  lv_label_set_text(srcLbl, source->name());
+}
+
+void setup() {
+  Serial.begin(115200);
+  Wire.begin(PIN_I2C_SDA, PIN_I2C_SCL);
+
+  if (!gfx->begin()) Serial.println("display init failed");
+  gfx->fillScreen(RGB565_BLACK);
+  gfx->setBrightness(200);
+
+  touch.setPins(PIN_TP_RST, PIN_TP_INT);
+  if (touch.begin(Wire, 0x5A, PIN_I2C_SDA, PIN_I2C_SCL)) {
+    touch.setMaxCoordinates(LCD_W, LCD_H);
+    touch.setMirrorXY(true, true);
+    pinMode(PIN_TP_INT, INPUT_PULLUP);
+    attachInterrupt(PIN_TP_INT, [] { touchIrq = true; }, FALLING);
+  } else {
+    Serial.println("touch init failed");
+  }
+
+  lv_init();
+  static lv_disp_draw_buf_t drawBuf;
+  const size_t n = LCD_W * LCD_H / 10;
+  lv_color_t *b1 = (lv_color_t *)heap_caps_malloc(n * sizeof(lv_color_t), MALLOC_CAP_DMA);
+  lv_color_t *b2 = (lv_color_t *)heap_caps_malloc(n * sizeof(lv_color_t), MALLOC_CAP_DMA);
+  lv_disp_draw_buf_init(&drawBuf, b1, b2, n);
+
+  static lv_disp_drv_t dispDrv;
+  lv_disp_drv_init(&dispDrv);
+  dispDrv.hor_res = LCD_W;
+  dispDrv.ver_res = LCD_H;
+  dispDrv.flush_cb = flushCb;
+  dispDrv.rounder_cb = rounderCb;
+  dispDrv.draw_buf = &drawBuf;
+  lv_disp_drv_register(&dispDrv);
+
+  static lv_indev_drv_t indevDrv;
+  lv_indev_drv_init(&indevDrv);
+  indevDrv.type = LV_INDEV_TYPE_POINTER;
+  indevDrv.read_cb = touchCb;
+  lv_indev_drv_register(&indevDrv);
+
+  buildUi();
+  source->begin();
+  Serial.println("wrx-gauge ready");
+}
+
+void loop() {
+  static uint32_t lastUi = 0;
+  source->poll(m);
+  if (m.valid && millis() - lastUi > 50) {
+    lastUi = millis();
+    updateUi();
+  }
+  lv_timer_handler();
+  delay(5);
+}
