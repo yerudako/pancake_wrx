@@ -27,14 +27,6 @@ class DataSource {
   virtual bool poll(Metrics &m) = 0;  // true when m was updated
 };
 
-// Placeholder until the OBDLink CX arrives: connects nothing yet.
-class SubaruSource : public DataSource {
- public:
-  const char *name() const override { return "SUBARU"; }
-  uint8_t cars() const override { return CAR_SUBARU; }
-  bool poll(Metrics &) override { return false; }
-};
-
 // Placeholder until the K-line interface for the R1 ECU is wired.
 class MiniSource : public DataSource {
  public:

@@ -6,6 +6,8 @@
 #include "board.h"
 #include "data_source.h"
 #include "detect.h"
+#include "log.h"
+#include "subaru.h"
 
 static Arduino_DataBus *bus = new Arduino_ESP32QSPI(PIN_LCD_CS, PIN_LCD_SCLK, PIN_LCD_D0, PIN_LCD_D1, PIN_LCD_D2, PIN_LCD_D3);
 static Arduino_CO5300 *gfx = new Arduino_CO5300(bus, PIN_LCD_RST, 0, LCD_W, LCD_H, 6, 0, 0, 0);
@@ -47,8 +49,8 @@ static void touchCb(lv_indev_drv_t *, lv_indev_data_t *data) {
 
 // ---------- UI ----------
 static const lv_color_t C_BG = lv_color_black();
-static const int NPAGES = 5;
-static const uint8_t pageCars[NPAGES] = {CAR_SUBARU, CAR_SUBARU, CAR_SUBARU, CAR_MINI, CAR_MINI};
+static const int NPAGES = 6, DEBUG_PAGE = 5;
+static const uint8_t pageCars[NPAGES] = {CAR_SUBARU, CAR_SUBARU, CAR_SUBARU, CAR_MINI, CAR_MINI, CAR_ALL};
 static lv_obj_t *pages[NPAGES];
 static int page = 0;
 
@@ -57,6 +59,7 @@ static lv_obj_t *fbkcVal, *flkcVal, *iamVal;
 static lv_obj_t *ovBoost, *ovCoolant, *ovAfr, *ovVolts, *srcLbl;
 static lv_obj_t *rpmArc, *rpmVal, *gearVal;
 static lv_obj_t *mnCoolant, *mnIat, *mnVolts, *mnAfr;
+static lv_obj_t *debugLbl;
 
 static lv_obj_t *mkPage() {
   lv_obj_t *p = lv_obj_create(lv_scr_act());
@@ -93,6 +96,7 @@ static void nextPage(int from) {
 
 static void setSource(DataSource *s) {
   source = s;
+  LOG("mode -> %s", source->name());
   source->begin();
   lv_label_set_text(srcLbl, source->name());
   lv_obj_t *vals[] = {boostVal, fbkcVal, flkcVal, iamVal, ovBoost, ovCoolant, ovAfr, ovVolts,
@@ -103,7 +107,10 @@ static void setSource(DataSource *s) {
 
 static void onTap(lv_event_t *) { nextPage(page); }
 
-static void onLongPress(lv_event_t *) { peakBoost = -99; }
+static void onLongPress(lv_event_t *) {
+  if (page == DEBUG_PAGE) LOG("===== MARK (long-press) =====");
+  else peakBoost = -99;
+}
 
 static lv_obj_t *mkArc(lv_obj_t *parent, int lo, int hi) {
   lv_obj_t *a = lv_arc_create(parent);
@@ -172,20 +179,33 @@ static void buildUi() {
   lv_obj_t **mnVals[] = {&mnCoolant, &mnIat, &mnAfr, &mnVolts};
   mkGrid(pages[4], mnNames, mnVals);
 
+  // Page 5: debug log tail (all modes)
+  pages[5] = mkPage();
+  mkLabel(pages[5], &lv_font_montserrat_14, lv_color_hex(0x00a0ff), LV_ALIGN_TOP_MID, 0, 40, "DEBUG  (hold = mark)");
+  debugLbl = lv_label_create(pages[5]);
+  lv_obj_set_width(debugLbl, 360);
+  lv_label_set_long_mode(debugLbl, LV_LABEL_LONG_CLIP);
+  lv_obj_set_style_text_font(debugLbl, &lv_font_montserrat_14, 0);
+  lv_obj_set_style_text_color(debugLbl, lv_color_white(), 0);
+  lv_obj_align(debugLbl, LV_ALIGN_TOP_MID, 0, 70);
+  lv_label_set_text(debugLbl, "");
+
   srcLbl = mkLabel(scr, &lv_font_montserrat_14, lv_color_hex(0x00a0ff), LV_ALIGN_BOTTOM_MID, 0, -30, "");
   showPage(0);
 }
 
 static void setColored(lv_obj_t *l, const char *fmt, float v, bool warn, bool bad) {
-  lv_label_set_text_fmt(l, fmt, v);
+  if (isnan(v)) { lv_label_set_text(l, "--"); warn = bad = false; }
+  else lv_label_set_text_fmt(l, fmt, v);
   lv_obj_set_style_text_color(l, bad ? lv_color_hex(0xff3030) : warn ? lv_color_hex(0xffb000) : lv_color_white(), 0);
 }
 
 static void updateUi() {
   peakBoost = max(peakBoost, m.boostPsi);
-  lv_arc_set_value(boostArc, (int)(m.boostPsi * 10));
+  lv_arc_set_value(boostArc, isnan(m.boostPsi) ? -150 : (int)(m.boostPsi * 10));
   lv_obj_set_style_arc_color(boostArc, m.boostPsi > 20 ? lv_color_hex(0xff3030) : m.boostPsi > 0 ? lv_color_hex(0xffb000) : lv_color_hex(0x00a0ff), LV_PART_INDICATOR);
-  lv_label_set_text_fmt(boostVal, "%.1f", m.boostPsi);
+  if (isnan(m.boostPsi)) lv_label_set_text(boostVal, "--");
+  else lv_label_set_text_fmt(boostVal, "%.1f", m.boostPsi);
   lv_label_set_text_fmt(boostPeak, "peak %.1f", peakBoost);
 
   setColored(fbkcVal, "%.2f", m.fbkc, m.fbkc < 0, m.fbkc <= -2.8f);
@@ -198,7 +218,7 @@ static void updateUi() {
   setColored(ovVolts, "%.1f", m.volts, m.volts < 13.0f || m.volts > 14.8f, m.volts < 12.0f);
 
   // R1 redline is ~13,750 rpm; shift light from 12,500.
-  lv_arc_set_value(rpmArc, (int)(m.rpm / 100));
+  lv_arc_set_value(rpmArc, isnan(m.rpm) ? 0 : (int)(m.rpm / 100));
   lv_obj_set_style_arc_color(rpmArc, m.rpm > 12500 ? lv_color_hex(0xff3030) : m.rpm > 10000 ? lv_color_hex(0xffb000) : lv_color_hex(0x00a0ff), LV_PART_INDICATOR);
   setColored(rpmVal, "%.0f", m.rpm, m.rpm > 10000, m.rpm > 12500);
   if (m.gear) lv_label_set_text_fmt(gearVal, "%d", m.gear); else lv_label_set_text(gearVal, "N");
@@ -210,6 +230,7 @@ static void updateUi() {
 
 void setup() {
   Serial.begin(115200);
+  dlog::begin();
   Wire.begin(PIN_I2C_SDA, PIN_I2C_SCL);
 
   if (!gfx->begin()) Serial.println("display init failed");
@@ -255,9 +276,16 @@ void setup() {
 }
 
 void loop() {
-  static uint32_t lastUi = 0;
+  static uint32_t lastUi = 0, debugVer = 0;
+  static String serialCmd;
+  while (Serial.available()) {
+    char c = Serial.read();
+    if (c != '\n' && c != '\r') { serialCmd += c; continue; }
+    if (serialCmd == "log") dlog::dump(Serial);
+    else if (serialCmd == "clear") dlog::clear();
+    serialCmd = "";
+  }
   if (source == &sim && obdlinkSeen) {
-    Serial.println("OBDLink found, switching to SUBARU");
     m = Metrics();
     setSource(&subaru);
   }
@@ -265,6 +293,10 @@ void loop() {
   if (m.valid && millis() - lastUi > 50) {
     lastUi = millis();
     updateUi();
+  }
+  if (page == DEBUG_PAGE && debugVer != dlog::version) {
+    debugVer = dlog::version;
+    lv_label_set_text(debugLbl, dlog::tail().c_str());
   }
   lv_timer_handler();
   delay(5);

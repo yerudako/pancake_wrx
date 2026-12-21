@@ -54,6 +54,8 @@ It works like texting. The screen asks the dongle "what's the boost?", the dongl
   - Today it's a **simulator** that fakes a drive (cruise → full boost → lift off), so we can build the screens before the dongle arrives.
   - Later we add a **Bluetooth source** with the same shape and swap it in, like changing a battery.
 - `src/detect.h` listens in the background for the OBDLink's Bluetooth "hello" (its advertisement) so the gauge knows which car it's in.
+- `src/subaru.h` is the real Subaru source: it connects to the OBDLink over Bluetooth, sends it [ELM327 `AT` commands](https://www.elmelectronics.com/wp-content/uploads/2017/01/ELM327DS.pdf), asks the ECU for OBD-II values ([PID list](https://en.wikipedia.org/wiki/OBD-II_PIDs)) and Subaru's own SSM values ([RomRaider](https://www.romraider.com/)).
+- `src/log.h` is the gauge's diary (see section 8).
 - `src/main.cpp` sets up the screen and touch, draws the pages and refreshes them about 20 times a second.
 
 ## 6. Modes: SIM, SUBARU and MINI
@@ -64,26 +66,37 @@ There's no button. The gauge **figures out which car it's in by itself**, like a
 2. Every 15 s it scans Bluetooth for 5 s. If it sees a device named **OBDLink**, it switches to **SUBARU**: Boost, Knock and Overview pages.
 3. **MINI** will switch on when the gauge hears the R1 ECU on its [K-line](https://en.wikipedia.org/wiki/On-board_diagnostics#OBD-II_signal_protocols) wire (needs a small [L9637D](https://www.st.com/en/automotive-analog-and-power/l9637.html) chip). Pages: RPM + gear (amber above 10,000, red "shift" above 12,500) and Coolant / Intake / AFR / Volts.
 
-Right now the Subaru and Mini sources are placeholders that show `--` until the real code is written.
+The Subaru code is **written but untested**: we'll try it the first time the dongle is in the car. Knock values (FBKC/FLKC/IAM) also need your ECU's **ROM ID**, which the gauge reads and writes to its log; I then look up the memory addresses. The Mini source is still a placeholder showing `--`.
 
 ## 7. Using it
 
 - **Tap** to switch pages. Only pages for the current car are shown.
-- **Long-press** to reset the peak-boost number.
+- **Long-press** to reset the peak-boost number (on the DEBUG page it adds a MARK instead).
 - Colours: white means fine, amber means watch it, and red means problem.
 - The blue word at the bottom shows the mode: **SIM**, **SUBARU** or **MINI**.
 
-## 7. Progress
+## 8. When it doesn't work: debugging
+
+The gauge keeps a **diary** (a log) all the time, so there's nothing to switch on. It's saved in the board's flash memory, so it survives unplugging, like a [black box](https://en.wikipedia.org/wiki/Flight_recorder) in a plane.
+
+1. **Tap to the last page, DEBUG.** It shows the newest 14 diary lines: Bluetooth scan results, connection steps, the dongle's answers, and a summary every 10 s.
+2. **Take a photo** of it and send it to me. That's often enough.
+3. **Long-press on DEBUG** when something weird happens (e.g. boost stuck). It writes `===== MARK =====` into the diary so we can find that moment later.
+4. **For the full story**, bring the gauge to the PC, plug it in by USB and tell me. I type `log` on its [serial port](https://en.wikipedia.org/wiki/Serial_port) to download the whole diary (and `clear` to empty it).
+
+Each power-up starts with `=== boot N ===`, and every line starts with seconds since power-up. The diary holds about 1 MB; old entries roll off.
+## 9. Progress
 
 1. ✅ Got the PC to see the board. The first USB cable was charge-only, with no data wires inside.
 2. ✅ Picked and ordered the OBDLink CX dongle.
 3. ✅ Gauge screens running on simulated data.
 4. ✅ Auto-detect modes (SIM → SUBARU when the OBDLink is seen) and Mini pages.
-5. ⏳ When the dongle arrives: Bluetooth connection, real OBD-II values, then Subaru's knock values over SSM.
-6. ⏳ Mini: K-line chip + R1 protocol, optional wideband AFR sensor.
-7. ⏳ In the car: power it from a USB car charger and mount it where you can see it.
+5. ✅ Subaru code written (Bluetooth, OBD-II, SSM) and an always-on debug diary.
+6. ⏳ When the dongle arrives: first test in the car, then fill in knock addresses from the ROM ID.
+7. ⏳ Mini: K-line chip + R1 protocol, optional wideband AFR sensor.
+8. ⏳ In the car: power it from a USB car charger and mount it where you can see it.
 
-## 9. Safety notes
+## 10. Safety notes
 
 - We only **read** data and never write to the ECU, so this can't change how the car runs.
 - Glance, don't stare. Mount it near your line of sight and don't fiddle with it while driving.

@@ -4,4 +4,4 @@ A custom round gauge for a 2008–2014 Subaru WRX on a [Waveshare ESP32-S3-Touch
 
 - **How it works (plain English):** [GUIDE.md](GUIDE.md)
 - **Build and flash:** `pio run -t upload` (the board shows up as a USB serial port, COM4 here). On Windows, set `PYTHONIOENCODING=utf-8` first or the upload hangs on the progress bar.
-- **Status:** gauge UI runs on simulated data. Mode auto-detects (SIM → SUBARU when an OBDLink is seen over BLE; MINI via K-line, stub). Real Subaru/Mini sources come next.
+- **Status:** UI runs on simulated data; auto-detects SIM/SUBARU/MINI. Subaru BLE + OBD-II + SSM source written, untested until the dongle arrives. Always-on debug log: DEBUG page on-device, `log`/`clear` over USB serial. Mini source is a stub.
