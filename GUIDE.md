@@ -117,7 +117,7 @@ This assumes the engine still has its **ECU** (a flat black Denso box, sticker *
    ![Back of Pancake: IO18 at the top goes to Click TX, IO17 to Click RX, 3V3 to Click 3V3, GND to Click GND and battery minus](docs/pancake-header.jpg)
 
    - **3V3** → Click **3V3**
-   - **GND** → Click **GND**, and also to **battery −**. Pancake, the Click and the R1 must all share one ground, or the data won't make sense.
+   - **GND** → Click **GND**. Pancake, the Click and the R1 must all share one ground, or the data won't make sense. The Click has **two GND pins** (one on each side) joined inside, so run a second, longer wire from its **other GND** to **battery −** (next to the loom's black wire). No splicing needed.
    - **IO17** → Click **RX**
    - **IO18** → Click **TX**
    - Leave **VBUS**, **TXD**, **RXD** and **IO16** empty.
@@ -127,7 +127,7 @@ This assumes the engine still has its **ECU** (a flat black Denso box, sticker *
    - **L** stays empty.
 4. **Power the ECU.** Check the main fuse (in the starter relay by the battery leads) is in. Loom black → battery −, loom red → battery +.
 5. **Key on.** If the ignition switch was cut off, join its two power wires (usually red to brown on Yamahas). A relay click is normal. **Don't press start.**
-6. **Power Pancake** from the laptop's USB. On the **MODE** page, pick **MINI**.
+6. **Power Pancake** from the laptop's USB (unplug the laptop's charger first, so it runs on its own battery). On the **MODE** page, pick **MINI**.
 7. **Watch the DEBUG page.** Pancake tries two "languages" and writes every reply:
    - Yamaha's dash protocol: `dash 01 -> ...`
    - KWP2000: `kwp 12 start -> ...`, `kwp 21 05 -> ...`
