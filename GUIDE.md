@@ -121,11 +121,11 @@ This assumes the ECU and loom are still attached and you have a 12 V battery. Th
 | Qty | DigiKey part # | What it is |
 |---|---|---|
 | 1 | 1471-MIKROE-4331-ND | [K-line module (MikroE ISO 9141 Click)](https://www.digikey.ca/en/products/detail/mikroelektronika/MIKROE-4331/13404499): lets Pancake talk to the ECU |
-| 1 | 1528-1379-ND | [Female-to-female jumper wires (Adafruit 266)](https://www.digikey.ca/en/products/detail/adafruit-industries-llc/266/5629427): slide straight onto pins |
-| 5 | CF14JT10K0CT-ND | [10 kΩ resistor](https://www.digikey.ca/en/products/detail/stackpole-electronics-inc/CF14JT10K0/1741265) |
-| 5 | CF14JT20K0CT-ND | 20 kΩ resistor |
+| 1 | 1528-2176-ND | [Female-to-female jumper wires (Adafruit 3141)](https://www.digikey.ca/en/products/detail/adafruit-industries-llc/3141/7244962): slide straight onto pins |
+| 10 | CF14JT10K0CT-ND | [10 kΩ resistor](https://www.digikey.ca/en/products/detail/stackpole-electronics-inc/CF14JT10K0/1741265) |
+| 10 | CF14JT20K0CT-ND | 20 kΩ resistor |
 
-- Buy 5 of each resistor; they cost pennies, and spares help if you lose one.
+- Buy 10 of each resistor; it's cheaper than 5 at DigiKey, and spares help if you lose one.
 - The resistors bring the module's 5 V down to the 3.3 V Pancake can take. Twist them onto the wires; no breadboard needed.
 - Amazon.ca only sells the bare K-line chip, which needs soldering.
 
