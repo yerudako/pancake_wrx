@@ -13,7 +13,7 @@
 #include "sound.h"
 #include "gforce.h"
 #include "drivelog.h"
-#include "ble_diag.h"
+#include "wifi_diag.h"
 
 static Arduino_DataBus *bus = new Arduino_ESP32QSPI(PIN_LCD_CS, PIN_LCD_SCLK, PIN_LCD_D0, PIN_LCD_D1, PIN_LCD_D2, PIN_LCD_D3);
 static Arduino_CO5300 *gfx = new Arduino_CO5300(bus, PIN_LCD_RST, 0, LCD_W, LCD_H, 6, 0, 0, 0);
@@ -301,7 +301,6 @@ void setup() {
   Serial.begin(115200);
   dlog::begin();
   drive::begin();
-  diag::begin();
   Wire.begin(PIN_I2C_SDA, PIN_I2C_SCL);
 
   if (!gfx->begin()) Serial.println("display init failed");
@@ -396,9 +395,11 @@ void loop() {
   }
   drive::tick();
   diag::tick(source->name());
-  if (page == DEBUG_PAGE && debugVer != dlog::version) {
+  if (page == DEBUG_PAGE) {
     debugVer = dlog::version;
-    lv_label_set_text(debugLbl, dlog::tail().c_str());
+    String status = diag::screen();
+    if (!status.length()) status = dlog::tail();
+    if (status != lv_label_get_text(debugLbl)) lv_label_set_text(debugLbl, status.c_str());
   }
   lv_timer_handler();
   delay(5);
