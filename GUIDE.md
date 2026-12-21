@@ -230,3 +230,13 @@ The problem is the language, not the wire.
 - **OBD-II is a law for cars, not bikes.** Every US car since 1996 has the OBD-II plug and answers standard questions like "what's the RPM?". The 2009 R1 is a motorbike engine, so it doesn't have to.
 - **The R1 speaks Yamaha's own language.** Its ECU has a small Yamaha diagnostic plug with a K-line wire, but no OBD-II plug. It doesn't understand the standard questions, so the OBDLink would get no useful answers.
 - **So Pancake talks to it directly** through the ISO 9141 Click. It tries the Yamaha dash language and then KWP2000, and the bench-test log will show which one the ECU answers.
+
+### What is the ISO 9141 Click and what is it for?
+
+A stamp-sized adapter that **translates between Pancake and the engine's K-line wire** (Mini only).
+
+- **Why it's needed:** Pancake's pins use 3.3 V; the K-line uses 12 V (battery voltage). Wiring them together directly would damage Pancake.
+- **What's on it:** one main chip (the **L9637D**, a K-line transmitter + receiver), screw terminals for the engine side (**K-line, 12 V, ground**), pins for Pancake's side (**TX** send, **RX** receive, power, ground), and the **VCC SEL** jumper that picks 3.3 V or 5 V for Pancake's side.
+- **How it works:** Pancake sends 3.3 V pulses on TX and the chip copies them onto the 12 V K-line. When the ECU answers, the chip turns its 12 V pulses back into 3.3 V on RX. Send and receive share one wire, so Pancake hears its own message echoed back; the code expects that.
+- **The name:** **MikroE** is the company and "Click" is their range of add-on boards. **ISO 9141** is the official name of the K-line standard.
+- The Subaru doesn't need it: the OBDLink does that job there.
