@@ -112,6 +112,24 @@ The engine is out of the bike and not in the Mini yet. A bare engine can't repor
 3. **If the engine is bare,** with no wires on the coils or injectors, the loom and ECU were removed. Check the boxes and bags of parts that came with it.
 4. **Ask whoever gave you the engine:** "Did the ECU, the main wiring harness, and the key and immobilizer unit come with it?" Many R1s have an immobilizer (a ring around the ignition switch). Without the matching key and immobilizer, a stock ECU may not start the engine.
 5. **Photograph what you find,** even if you're not sure what it is.
+### Bench test: talking to the engine on a stand
+
+This assumes the ECU and loom are still attached. We only power up the **ECU**; we never crank or start the engine.
+
+**Extra things to buy:**
+- A 12 V battery (any motorcycle or car battery) or a 12 V, 5 A bench power supply.
+- A **multimeter** (about $20), to find the right wires and check voltages.
+- An inline fuse holder with a **10 A** fuse, for the battery's + lead.
+- The L9637D module, pigtail and jumper wires from the list below.
+
+**Steps:**
+1. **Find the loom's battery leads:** a thick red (+) and a black (−) wire with ring terminals, near the starter relay and fuse box. Check the fuses are in. Connect black to battery −, then red through the 10 A fuse to battery +.
+2. **Turn the "key" on.** If the ignition switch is still on the loom, turn it on. If it was cut off, join its two power wires using the [wiring diagram](https://www.manualslib.com/manual/1080239/Yamaha-2009-Yzf-R1-Y.html) (on Yamahas usually red to brown). Check with the multimeter that the ECU's plug now gets about 12 V.
+3. **Don't press the starter.** The engine has no oil, coolant, fuel or exhaust connected. A relay click when the key turns on is normal.
+4. **Hook up the gauge:** power the gauge from the laptop's USB. Connect the battery − to the gauge's GND so they share a ground. Connect the L9637D: **K** to the diagnostic plug's K-line wire, **VBAT** to switched 12 V, and **TX/RX** to the gauge's serial pins (RX through the 10 kΩ / 20 kΩ divider, because the module puts out 5 V and the gauge only takes 3.3 V).
+5. **Test:** the gauge tries to talk to the ECU and writes what happens to its log (section 8). Type log and send me the output.
+
+The immobilizer only stops the engine from running; the ECU should still answer diagnostic questions with the key on. With the engine off we can read temperature, throttle position and battery voltage; RPM needs it running.
 ### Shopping list
 
 | Item | Why | Approx. |
@@ -145,7 +163,7 @@ The same items as a list:
 ### Setup steps
 
 1. **Photos first:** the ECU label (part number), the diagnostic connector, and whether the ECU is stock R1 or aftermarket.
-2. **Bench test:** wire the K-line module to the gauge on a table; I write the R1 code.
+2. **Bench test:** follow the bench-test steps above with the engine on its stand; I write the R1 code.
 3. **In the car:** plug into the diagnostic connector, ignition on, check the DEBUG page (section 8).
 4. **Power:** fuse-tap an ignition-switched 12 V wire to the USB-C kit.
 5. **Backup if the ECU won't talk:** read the tach wire (RPM), battery volts and wideband AFR directly.
