@@ -76,7 +76,7 @@ Tap through to the **MODE** page. It has three big buttons; the blue one is acti
 
 1. **AUTO** (default): Pancake works it out by itself.
    - It starts in **SIM** and scans Bluetooth every 15 s. When it sees the **OBDLink**, it switches to **SUBARU**.
-   - If the optional voltage sensor on header pin 8 sees 12 V, it switches to **MINI**.
+   - If the optional voltage sensor on header pin **IO16** sees 12 V, it switches to **MINI**.
 2. **SUBARU:** only looks for the OBDLink and never switches to MINI.
 3. **MINI:** goes straight to MINI and starts talking to the R1 ECU. Use this for the bench test.
 
@@ -104,11 +104,15 @@ This assumes the engine still has its **ECU** (a flat black Denso box, sticker *
 **Wire colours in the picture:** red = 3.3 V, black = ground, blue/amber = data, orange = 12 V, purple = K-line.
 
 1. **Set the Click to 3.3 V.** Move its **VCC SEL** jumper to **3V3**. Now its signals are safe for Pancake, so **no resistors are needed**.
-2. **Jumper wires from Pancake's 8-pin header to the Click:**
-   - Pin 3 (3V3) → Click **3V3**
-   - Pin 2 (GND) → Click **GND**, and also to **battery −**
-   - Pin 6 (GPIO17) → Click **RX**
-   - Pin 7 (GPIO18) → Click **TX**
+2. **Jumper wires from Pancake's 8-pin header to the Click.** The header is the black strip on the back. Each hole has its name printed next to it:
+
+   ![Back of Pancake: IO18 at the top goes to Click TX, IO17 to Click RX, 3V3 to Click 3V3, GND to Click GND and battery minus](docs/pancake-header.jpg)
+
+   - **3V3** → Click **3V3**
+   - **GND** → Click **GND**, and also to **battery −**. Pancake, the Click and the R1 must all share one ground, or the data won't make sense.
+   - **IO17** → Click **RX**
+   - **IO18** → Click **TX**
+   - Leave **VBUS**, **TXD**, **RXD** and **IO16** empty.
 3. **Click screw terminals to the engine:**
    - **VS** → switched 12 V (the loom's "key on" wire)
    - **K** → the K-line wire in the R1's **diagnostic plug** (a small capped plug in the loom that connects to nothing). The [wiring diagram](https://www.manualslib.com/manual/1080239/Yamaha-2009-Yzf-R1-Y.html) shows which wire.
@@ -119,7 +123,7 @@ This assumes the engine still has its **ECU** (a flat black Denso box, sticker *
 7. **Watch the DEBUG page.** Pancake tries two "languages" and writes every reply:
    - Yamaha's dash protocol: `dash 01 -> ...`
    - KWP2000: `kwp 12 start -> ...`, `kwp 21 05 -> ...`
-   - Only `no reply`? Swap the wires on pins 6 and 7 (harmless at 3.3 V), then check K, 12 V and ground.
+   - Only `no reply`? Swap the IO17 and IO18 wires (harmless at 3.3 V), then check K, 12 V and ground.
 8. **Send me the log.** Leave it plugged into the laptop and tell me. I'll type `log`, decode which bytes are RPM and temperature, and update the code.
 
 With the engine off we can see temperature, throttle and battery volts; RPM needs it running.

@@ -14,7 +14,7 @@
 #define PIN_TP_INT   11
 #define PIN_TP_RST   40
 
-// 8-pin header (H2): 1 VBUS 5V, 2 GND, 3 3V3, 4 GPIO44, 5 GPIO43, 6 GPIO17, 7 GPIO18, 8 GPIO16
+// 8-pin header, USB end first (as printed): VBUS, GND, 3V3, TXD(43), RXD(44), IO16, IO17, IO18
 #define PIN_K_TX     17  // to ISO 9141 Click RX
 #define PIN_K_RX     18  // from ISO 9141 Click TX (Click VCC SEL = 3V3)
 #define PIN_VSENSE   16  // 0-25 V voltage sensor output
