@@ -101,7 +101,6 @@ static void buildUi() {
   lv_obj_add_flag(boostArc, LV_OBJ_FLAG_EVENT_BUBBLE);
   mkLabel(pages[0], &lv_font_montserrat_28, lv_color_hex(0x9a9a9a), LV_ALIGN_CENTER, 0, -95, "BOOST");
   boostVal = mkLabel(pages[0], &lv_font_montserrat_48, lv_color_white(), LV_ALIGN_CENTER, 0, -15, "--");
-  lv_obj_set_style_transform_zoom(boostVal, 512, 0);
   mkLabel(pages[0], &lv_font_montserrat_20, lv_color_hex(0x9a9a9a), LV_ALIGN_CENTER, 0, 60, "psi");
   boostPeak = mkLabel(pages[0], &lv_font_montserrat_20, lv_color_hex(0xffb000), LV_ALIGN_CENTER, 0, 120, "peak --");
 
