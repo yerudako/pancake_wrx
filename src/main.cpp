@@ -227,20 +227,24 @@ static void buildUi() {
 
   // Page 5: debug log tail (all modes)
   pages[5] = mkPage();
-  mkLabel(pages[5], &lv_font_montserrat_14, lv_color_hex(0x00a0ff), LV_ALIGN_TOP_MID, 0, 40, "DEBUG  (hold = mark)");
+  mkLabel(pages[5], &lv_font_montserrat_14, lv_color_hex(0x00a0ff), LV_ALIGN_TOP_MID, 0, 48, "DEBUG  (hold = mark)");
   debugLbl = lv_label_create(pages[5]);
-  lv_obj_set_width(debugLbl, 360);
+  // Keep the top corners inside the round display, not just its square bounds.
+  lv_obj_set_size(debugLbl, 320, 180);
   lv_label_set_long_mode(debugLbl, LV_LABEL_LONG_CLIP);
   lv_obj_set_style_text_font(debugLbl, &lv_font_montserrat_14, 0);
   lv_obj_set_style_text_color(debugLbl, lv_color_white(), 0);
-  lv_obj_align(debugLbl, LV_ALIGN_TOP_MID, 0, 70);
+  lv_obj_set_style_text_line_space(debugLbl, 3, 0);
+  lv_obj_align(debugLbl, LV_ALIGN_TOP_MID, 0, 90);
   lv_label_set_text(debugLbl, "");
-  lv_obj_set_height(debugLbl, 230);
-  wifiLbl = mkLabel(pages[5], &lv_font_montserrat_14, lv_color_hex(0x00a0ff), LV_ALIGN_TOP_MID, 0, 300, "");
+  lv_obj_add_flag(debugLbl, LV_OBJ_FLAG_EVENT_BUBBLE);
+  wifiLbl = mkLabel(pages[5], &lv_font_montserrat_14, lv_color_hex(0x00a0ff), LV_ALIGN_TOP_MID, 0, 278, "");
+  lv_obj_set_size(wifiLbl, 300, 60);
   lv_obj_set_style_text_align(wifiLbl, LV_TEXT_ALIGN_CENTER, 0);
+  lv_obj_set_style_text_line_space(wifiLbl, 3, 0);
   lv_obj_t *wifiBtn = lv_btn_create(pages[5]);
-  lv_obj_set_size(wifiBtn, 190, 42);
-  lv_obj_align(wifiBtn, LV_ALIGN_TOP_MID, 0, 380);
+  lv_obj_set_size(wifiBtn, 260, 64);
+  lv_obj_align(wifiBtn, LV_ALIGN_TOP_MID, 0, 344);
   lv_obj_clear_flag(wifiBtn, LV_OBJ_FLAG_EVENT_BUBBLE);
   lv_obj_add_event_cb(wifiBtn, [](lv_event_t *) { diag::enable(); }, LV_EVENT_CLICKED, nullptr);
   wifiBtnLbl = lv_label_create(wifiBtn);
@@ -330,7 +334,8 @@ void setup() {
 
   lv_init();
   static lv_disp_draw_buf_t drawBuf;
-  const size_t n = LCD_W * LCD_H / 10;
+  // Smaller DMA strips leave internal RAM for simultaneous BLE and Wi-Fi.
+  const size_t n = LCD_W * LCD_H / 20;
   lv_color_t *b1 = (lv_color_t *)heap_caps_malloc(n * sizeof(lv_color_t), MALLOC_CAP_DMA);
   lv_color_t *b2 = (lv_color_t *)heap_caps_malloc(n * sizeof(lv_color_t), MALLOC_CAP_DMA);
   lv_disp_draw_buf_init(&drawBuf, b1, b2, n);
@@ -372,6 +377,7 @@ void loop() {
     char c = Serial.read();
     if (c != '\n' && c != '\r') { serialCmd += c; continue; }
     if (serialCmd == "log") dlog::dump(Serial);
+    else if (serialCmd == "wifi") diag::enable();
     else if (serialCmd == "clear") dlog::clear();
     else if (serialCmd == "mini") r1::forced = true;
     else if (serialCmd == "beep") sound::beep();

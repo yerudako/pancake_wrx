@@ -2,6 +2,7 @@
 #include <WiFi.h>
 #include <WebServer.h>
 #include <esp_system.h>
+#include <esp_heap_caps.h>
 #include <atomic>
 #include <limits.h>
 #include "log.h"
@@ -109,8 +110,13 @@ static void driveReport() {
   client.stop();
 }
 static void task(void *) {
-  WiFi.mode(WIFI_AP);
-  if (WiFi.softAP(ssid, password, 1, false, 1)) {
+  LOG("Diagnostic Wi-Fi starting: internal %u, largest %u",
+      (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT),
+      (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
+  WiFi.persistent(false);
+  bool modeOk = WiFi.mode(WIFI_AP);
+  if (modeOk && WiFi.softAP(ssid, password, 1, false, 1)) {
+    LOG("Diagnostic Wi-Fi ready: %s at %s", ssid, WiFi.softAPIP().toString().c_str());
     WebServer web(80);
     http = &web;
     web.on("/", HTTP_GET, [] {
@@ -127,7 +133,10 @@ static void task(void *) {
     }
     web.stop();
     http = nullptr;
-  } else LOG("Diagnostic Wi-Fi failed to start");
+  } else LOG("Diagnostic Wi-Fi failed: %s, internal %u, largest %u",
+      modeOk ? "AP config" : "radio init",
+      (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT),
+      (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
   WiFi.softAPdisconnect(true);
   WiFi.mode(WIFI_OFF);
   running = false;
@@ -140,7 +149,10 @@ static void enable() {
   started = millis();
   stopRequested = false;
   running = true;
-  if (xTaskCreate(task, "wifi_diag", 8192, nullptr, 1, nullptr) != pdPASS) running = false;
+  if (xTaskCreate(task, "wifi_diag", 8192, nullptr, 1, nullptr) != pdPASS) {
+    running = false;
+    LOG("Diagnostic Wi-Fi failed: task allocation");
+  }
 }
 static void tick(const char *name) { sourceName = name; }
 static String screen() {
