@@ -15,6 +15,13 @@
 #include "drivelog.h"
 #include "wifi_diag.h"
 
+extern "C" {
+LV_FONT_DECLARE(dial_14)
+LV_FONT_DECLARE(dial_20)
+LV_FONT_DECLARE(dial_28)
+LV_FONT_DECLARE(dial_48)
+}
+
 static Arduino_DataBus *bus = new Arduino_ESP32QSPI(PIN_LCD_CS, PIN_LCD_SCLK, PIN_LCD_D0, PIN_LCD_D1, PIN_LCD_D2, PIN_LCD_D3);
 static Arduino_CO5300 *gfx = new Arduino_CO5300(bus, PIN_LCD_RST, 0, LCD_W, LCD_H, 6, 0, 0, 0);
 static TouchDrvCST92xx touch;
@@ -152,8 +159,8 @@ static lv_obj_t *mkArc(lv_obj_t *parent, int lo, int hi) {
 static void mkGrid(lv_obj_t *page, const char *const names[4], lv_obj_t **vals[4]) {
   for (int i = 0; i < 4; i++) {
     int x = (i % 2) ? 95 : -95, y = (i / 2) ? 70 : -70;
-    mkLabel(page, &lv_font_montserrat_14, lv_color_hex(0x9a9a9a), LV_ALIGN_CENTER, x, y - 40, names[i]);
-    *vals[i] = mkLabel(page, &lv_font_montserrat_48, lv_color_white(), LV_ALIGN_CENTER, x, y + 5, "--");
+    mkLabel(page, &dial_14, lv_color_hex(0x9a9a9a), LV_ALIGN_CENTER, x, y - 40, names[i]);
+    *vals[i] = mkLabel(page, &dial_48, lv_color_white(), LV_ALIGN_CENTER, x, y + 5, "--");
   }
 }
 
@@ -166,10 +173,10 @@ static void buildUi() {
   // Page 0: boost
   pages[0] = mkPage();
   boostArc = mkArc(pages[0], -150, 250);
-  mkLabel(pages[0], &lv_font_montserrat_28, lv_color_hex(0x9a9a9a), LV_ALIGN_CENTER, 0, -95, "BOOST");
-  boostVal = mkLabel(pages[0], &lv_font_montserrat_48, lv_color_white(), LV_ALIGN_CENTER, 0, -15, "--");
-  mkLabel(pages[0], &lv_font_montserrat_20, lv_color_hex(0x9a9a9a), LV_ALIGN_CENTER, 0, 60, "psi");
-  boostPeak = mkLabel(pages[0], &lv_font_montserrat_20, lv_color_hex(0xffb000), LV_ALIGN_CENTER, 0, 120, "peak --");
+  mkLabel(pages[0], &dial_28, lv_color_hex(0x9a9a9a), LV_ALIGN_CENTER, 0, -95, "BOOST");
+  boostVal = mkLabel(pages[0], &dial_48, lv_color_white(), LV_ALIGN_CENTER, 0, -15, "--");
+  mkLabel(pages[0], &dial_20, lv_color_hex(0x9a9a9a), LV_ALIGN_CENTER, 0, 60, "psi");
+  boostPeak = mkLabel(pages[0], &dial_20, lv_color_hex(0xffb000), LV_ALIGN_CENTER, 0, 120, "peak --");
 
   // Page 1: overview (both cars)
   pages[1] = mkPage();
@@ -179,18 +186,18 @@ static void buildUi() {
 
   // Page 2: wastegate + injector duty
   pages[2] = mkPage();
-  mkLabel(pages[2], &lv_font_montserrat_20, lv_color_hex(0x9a9a9a), LV_ALIGN_CENTER, 0, -110, "WASTEGATE %");
-  wgVal = mkLabel(pages[2], &lv_font_montserrat_48, lv_color_white(), LV_ALIGN_CENTER, 0, -60, "--");
-  mkLabel(pages[2], &lv_font_montserrat_20, lv_color_hex(0x9a9a9a), LV_ALIGN_CENTER, 0, 30, "INJECTOR %");
-  injVal = mkLabel(pages[2], &lv_font_montserrat_48, lv_color_white(), LV_ALIGN_CENTER, 0, 80, "--");
+  mkLabel(pages[2], &dial_20, lv_color_hex(0x9a9a9a), LV_ALIGN_CENTER, 0, -110, "WASTEGATE %");
+  wgVal = mkLabel(pages[2], &dial_48, lv_color_white(), LV_ALIGN_CENTER, 0, -60, "--");
+  mkLabel(pages[2], &dial_20, lv_color_hex(0x9a9a9a), LV_ALIGN_CENTER, 0, 30, "INJECTOR %");
+  injVal = mkLabel(pages[2], &dial_48, lv_color_white(), LV_ALIGN_CENTER, 0, 80, "--");
 
   // Page 3: Mini RPM + gear
   pages[3] = mkPage();
   rpmArc = mkArc(pages[3], 0, 140);
-  mkLabel(pages[3], &lv_font_montserrat_28, lv_color_hex(0x9a9a9a), LV_ALIGN_CENTER, 0, -95, "RPM");
-  rpmVal = mkLabel(pages[3], &lv_font_montserrat_48, lv_color_white(), LV_ALIGN_CENTER, 0, -15, "--");
-  mkLabel(pages[3], &lv_font_montserrat_20, lv_color_hex(0x9a9a9a), LV_ALIGN_CENTER, 0, 60, "gear");
-  gearVal = mkLabel(pages[3], &lv_font_montserrat_28, lv_color_hex(0xffb000), LV_ALIGN_CENTER, 0, 110, "-");
+  mkLabel(pages[3], &dial_28, lv_color_hex(0x9a9a9a), LV_ALIGN_CENTER, 0, -95, "RPM");
+  rpmVal = mkLabel(pages[3], &dial_48, lv_color_white(), LV_ALIGN_CENTER, 0, -15, "--");
+  mkLabel(pages[3], &dial_20, lv_color_hex(0x9a9a9a), LV_ALIGN_CENTER, 0, 60, "gear");
+  gearVal = mkLabel(pages[3], &dial_28, lv_color_hex(0xffb000), LV_ALIGN_CENTER, 0, 110, "-");
 
   // Page 4: G-force (all modes)
   pages[4] = mkPage();
@@ -213,9 +220,9 @@ static void buildUi() {
     lv_obj_set_style_bg_color(l, lv_color_hex(0x303030), 0);
     lv_obj_add_flag(l, LV_OBJ_FLAG_EVENT_BUBBLE);
   }
-  mkLabel(pages[4], &lv_font_montserrat_20, lv_color_hex(0x9a9a9a), LV_ALIGN_CENTER, 0, -195, "G-FORCE");
-  gVal = mkLabel(pages[4], &lv_font_montserrat_28, lv_color_white(), LV_ALIGN_CENTER, -50, 168, "0.00");
-  gPeak = mkLabel(pages[4], &lv_font_montserrat_20, lv_color_hex(0xffb000), LV_ALIGN_CENTER, 55, 170, "pk 0.00");
+  mkLabel(pages[4], &dial_20, lv_color_hex(0x9a9a9a), LV_ALIGN_CENTER, 0, -195, "G-FORCE");
+  gVal = mkLabel(pages[4], &dial_28, lv_color_white(), LV_ALIGN_CENTER, -50, 168, "0.00");
+  gPeak = mkLabel(pages[4], &dial_20, lv_color_hex(0xffb000), LV_ALIGN_CENTER, 55, 170, "pk 0.00");
   gDot = lv_obj_create(pages[4]);
   lv_obj_remove_style_all(gDot);
   lv_obj_set_size(gDot, 30, 30);
@@ -227,18 +234,18 @@ static void buildUi() {
 
   // Page 5: debug log tail (all modes)
   pages[5] = mkPage();
-  mkLabel(pages[5], &lv_font_montserrat_14, lv_color_hex(0x00a0ff), LV_ALIGN_TOP_MID, 0, 48, "DEBUG  (hold = mark)");
+  mkLabel(pages[5], &dial_14, lv_color_hex(0x00a0ff), LV_ALIGN_TOP_MID, 0, 48, "DEBUG  (hold = mark)");
   debugLbl = lv_label_create(pages[5]);
   // Keep the top corners inside the round display, not just its square bounds.
   lv_obj_set_size(debugLbl, 320, 180);
   lv_label_set_long_mode(debugLbl, LV_LABEL_LONG_CLIP);
-  lv_obj_set_style_text_font(debugLbl, &lv_font_montserrat_14, 0);
+  lv_obj_set_style_text_font(debugLbl, &dial_14, 0);
   lv_obj_set_style_text_color(debugLbl, lv_color_white(), 0);
   lv_obj_set_style_text_line_space(debugLbl, 3, 0);
   lv_obj_align(debugLbl, LV_ALIGN_TOP_MID, 0, 90);
   lv_label_set_text(debugLbl, "");
   lv_obj_add_flag(debugLbl, LV_OBJ_FLAG_EVENT_BUBBLE);
-  wifiLbl = mkLabel(pages[5], &lv_font_montserrat_14, lv_color_hex(0x00a0ff), LV_ALIGN_TOP_MID, 0, 278, "");
+  wifiLbl = mkLabel(pages[5], &dial_14, lv_color_hex(0x00a0ff), LV_ALIGN_TOP_MID, 0, 278, "");
   lv_obj_set_size(wifiLbl, 300, 60);
   lv_obj_set_style_text_align(wifiLbl, LV_TEXT_ALIGN_CENTER, 0);
   lv_obj_set_style_text_line_space(wifiLbl, 3, 0);
@@ -248,12 +255,13 @@ static void buildUi() {
   lv_obj_clear_flag(wifiBtn, LV_OBJ_FLAG_EVENT_BUBBLE);
   lv_obj_add_event_cb(wifiBtn, [](lv_event_t *) { diag::enable(); }, LV_EVENT_CLICKED, nullptr);
   wifiBtnLbl = lv_label_create(wifiBtn);
+  lv_obj_set_style_text_font(wifiBtnLbl, &dial_20, 0);
   lv_label_set_text(wifiBtnLbl, "Enable Wi-Fi");
   lv_obj_center(wifiBtnLbl);
 
   // Page 6: choose mode (saved, then restart)
   pages[6] = mkPage();
-  mkLabel(pages[6], &lv_font_montserrat_20, lv_color_hex(0x9a9a9a), LV_ALIGN_TOP_MID, 0, 50, "MODE");
+  mkLabel(pages[6], &dial_20, lv_color_hex(0x9a9a9a), LV_ALIGN_TOP_MID, 0, 50, "MODE");
   for (int i = 0; i < 3; i++) {
     lv_obj_t *b = lv_btn_create(pages[6]);
     lv_obj_set_size(b, 240, 80);
@@ -262,12 +270,12 @@ static void buildUi() {
     lv_obj_set_style_bg_color(b, i == mode ? lv_color_hex(0x00a0ff) : lv_color_hex(0x303030), 0);
     lv_obj_add_event_cb(b, onModeBtn, LV_EVENT_CLICKED, (void *)(uintptr_t)i);
     lv_obj_t *t = lv_label_create(b);
-    lv_obj_set_style_text_font(t, &lv_font_montserrat_28, 0);
+    lv_obj_set_style_text_font(t, &dial_28, 0);
     lv_label_set_text(t, modeNames[i]);
     lv_obj_center(t);
   }
 
-  srcLbl = mkLabel(scr, &lv_font_montserrat_14, lv_color_hex(0x00a0ff), LV_ALIGN_BOTTOM_MID, 0, -30, "");
+  srcLbl = mkLabel(scr, &dial_14, lv_color_hex(0x00a0ff), LV_ALIGN_BOTTOM_MID, 0, -30, "");
   showPage(0);
 }
 
@@ -379,6 +387,7 @@ void loop() {
     if (serialCmd == "log") dlog::dump(Serial);
     else if (serialCmd == "wifi") diag::enable();
     else if (serialCmd == "clear") dlog::clear();
+    else if (serialCmd == "kdiag") Serial.println(r1::diagnostics(true));
     else if (serialCmd == "mini") r1::forced = true;
     else if (serialCmd == "beep") sound::beep();
     else if (serialCmd == "drive") drive::dump(Serial);
@@ -420,8 +429,9 @@ void loop() {
       // Keep the newest entries visible in the space above Wi-Fi controls.
       int lines = 0;
       for (int i = logs.length() - 1; i >= 0; --i) {
-        if (logs[i] == '\n' && ++lines > 9) { logs = logs.substring(i + 1); break; }
+        if (logs[i] == '\n' && ++lines > (source == &mini ? 6 : 9)) { logs = logs.substring(i + 1); break; }
       }
+      if (source == &mini) logs = r1::diagnostics(false) + "\n" + logs;
       if (logs != lv_label_get_text(debugLbl)) lv_label_set_text(debugLbl, logs.c_str());
       String status = diag::screen();
       if (status != lv_label_get_text(wifiLbl)) lv_label_set_text(wifiLbl, status.c_str());
