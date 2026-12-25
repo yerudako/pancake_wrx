@@ -15,7 +15,7 @@ flowchart LR
     E2["🧠 R1 ECU"] -- "K-line wire" --> K["🟩 ISO 9141 Click"]
   end
   D -- "Bluetooth" --> P["🥞 Pancake"]
-  K -- "3 jumper wires" --> P
+  K -- "4 jumper wires" --> P
 ```
 
 - **Subaru:** a dongle in the car's diagnostic port passes questions and answers over Bluetooth. No wires to Pancake.
@@ -109,20 +109,21 @@ This assumes the engine still has its **ECU** (a flat black Denso box, sticker *
 
 ![Mini bench wiring: Pancake header to ISO 9141 Click, Click to the R1 diagnostic plug and battery](docs/mini-bench.svg)
 
-**Wire colours in the picture:** red = 3.3 V, black = ground, blue/amber = data, orange = 12 V, purple = K-line.
+**Wire colours in the picture:** red = 3.3 V, black = ground, blue = IO17 (TX), yellow = IO18 (RX), orange = 12 V, purple = K-line.
 
 1. **Check the Click is on 3.3 V.** Find the tiny part labelled **VCC SEL** (JP1) on the Click. It should sit on the **3V3** side, which is how it ships. Then its signals are safe for Pancake, so **no resistors are needed**. If it's on **5V**, see [the FAQ at the end](#my-click-is-set-to-5v).
 2. **Jumper wires from Pancake's 8-pin header to the Click.** The header is the black strip on the back. Each hole has its name printed next to it:
 
-   ![Back of Pancake: IO18 at the top goes to Click TX, IO17 to Click RX, 3V3 to Click 3V3, GND to Click GND and battery minus](docs/pancake-header.jpg)
+   ![Back of Pancake: IO18 at the top goes to Click TX, IO17 to Click RX, 3V3 to Click 3V3, GND to Click GND](docs/pancake-header.jpg)
 
    - **3V3** → Click **3V3**
-   - **GND** → Click **GND**. Pancake, the Click and the R1 must all share one ground, or the data won't make sense. The Click has **two GND pins** (one on each side) joined inside, so run a second, longer wire from its **other GND** to **battery −** (next to the loom's black wire). No splicing needed.
-   - **IO17** → Click **RX**
-   - **IO18** → Click **TX**
+   - **GND** → Click **GND**. Pancake, the Click and the R1 must all share one ground, or the data won't make sense. Use one header GND pin; the other can remain disconnected. Connect the VS− screw terminal to vehicle ground as described below. Verify ground continuity with the board unpowered.
+   - **IO17 (TX, blue in diagram)** → Click **RX**
+   - **IO18 (RX, yellow wire)** ← Click **TX**
    - Leave **VBUS**, **TXD**, **RXD** and **IO16** empty.
 3. **Click screw terminals to the engine:**
-   - **VS** → switched 12 V (the loom's "key on" wire)
+   - **VS+** → fused, switched 12 V (the loom's "key on" wire)
+   - **VS−** → vehicle ground / battery −
    - **K** → the K-line wire in the R1's **diagnostic plug** (a small capped plug in the loom that connects to nothing). The [wiring diagram](https://www.manualslib.com/manual/1080239/Yamaha-2009-Yzf-R1-Y.html) shows which wire.
    - **L** stays empty.
 4. **Power the ECU.** Check the main fuse (in the starter relay by the battery leads) is in. Loom black → battery −, loom red → battery +.
@@ -131,7 +132,7 @@ This assumes the engine still has its **ECU** (a flat black Denso box, sticker *
 7. **Watch the DEBUG page.** Pancake tries two "languages" and writes every reply:
    - Yamaha's dash protocol: `dash 01 -> ...`
    - KWP2000: `kwp 12 start -> ...`, `kwp 21 05 -> ...`
-   - Only `no reply`? Swap the IO17 and IO18 wires (harmless at 3.3 V), then check K, 12 V and ground.
+   - Only `no reply`? Verify the TX/RX pin assignments, then check K, 12 V and ground. Do not swap wires blindly.
 8. **Send me the log.** Leave it plugged into the laptop and tell me. I'll type `log`, decode which bytes are RPM and temperature, and update the code.
 
 With the engine off we can see temperature, throttle and battery volts; RPM needs it running.
