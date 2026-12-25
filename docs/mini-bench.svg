@@ -16,12 +16,12 @@
 <path d="M180 304 H270 V462 H410" stroke="#d1242f"/>
 <path d="M180 448 H215 V570 H660 V334 H610" stroke="#2463db"/>
 <path d="M180 484 H200 V600 H690 V366 H610" stroke="#d4a000"/>
-<path d="M438 135 V83 H770 V115" stroke="#e88b32"/>
-<path d="M486 135 V100 H735 V175 H770" stroke="#222"/>
-<path d="M534 135 V115 H710 V235 H770" stroke="#8250df"/>
+<path d="M438 148 V75 H750 V130 H770" stroke="#e88b32"/>
+<path d="M486 148 V90 H730 V175 H770" stroke="#222"/>
+<path d="M534 148 V105 H710 V235 H770" stroke="#8250df"/>
 </g>
-<g fill="#20252b" font-size="13"><text x="280" y="454" fill="#d1242f">3V3 → 3V3</text><text x="280" y="486">GND → GND</text><text x="350" y="562" fill="#2463db">IO17 (TX) → Click RX</text><text x="350" y="592" fill="#9a7200">IO18 (RX) ← Click TX — yellow</text><text x="582" y="126" fill="white" font-size="10">L unused</text></g>
+<g fill="#20252b" font-size="13"><text x="280" y="454" fill="#d1242f">3V3 → 3V3</text><text x="280" y="486">GND → GND</text><text x="350" y="562" fill="#2463db">IO17 (TX) → Click RX</text><text x="350" y="592" fill="#9a7200">IO18 (RX) ← Click TX — yellow</text><text x="582" y="210" text-anchor="middle" fill="white" font-size="10">Unused</text></g>
 <rect x="770" y="90" width="135" height="180" rx="8" fill="#eee" stroke="#555"/>
-<g fill="#222" font-size="13"><text x="837" y="105" text-anchor="middle" font-weight="bold">R1 / vehicle</text><text x="780" y="130">Fused switched 12 V</text><text x="780" y="180">Battery − / GND</text><text x="780" y="240">ECU K-line</text></g>
-<g fill="#555" font-size="13"><text x="40" y="145">Power via USB-C</text><text x="460" y="630" text-anchor="middle">Leave L, 5V and unused header pins disconnected. Verify common ground before power.</text></g>
-</svg>
+<g fill="#222" font-size="13"><text x="837" y="105" text-anchor="middle" font-weight="bold">R1 / vehicle</text><text x="780" y="130">Fused switched 12 V</text><text x="780" y="180">Battery − / GND</text><text x="780" y="198" font-weight="bold">From Click VS−</text><text x="780" y="240">ECU K-line</text></g>
+<g fill="#555" font-size="13"><text x="40" y="145">Power via USB-C</text><text x="460" y="630" text-anchor="middle">VS− must connect to battery negative. Leave L and 5V disconnected.</text></g>
+<g fill="#222"><circle cx="486" cy="148" r="4"/><circle cx="770" cy="175" r="4"/></g></svg>
